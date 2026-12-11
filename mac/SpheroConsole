@@ -1,0 +1,34 @@
+#!/bin/bash
+# Sphero Console launcher.
+# Serves the console bundled inside this app on http://localhost:8137 (this Mac only) for two minutes,
+# which is long enough for Chrome to load it and refresh its offline copy, then opens it in a
+# Chrome app window (its own window, no tabs or address bar). Chrome provides the Bluetooth support.
+WEB="$(cd "$(dirname "$0")/../Resources/web" && pwd)"
+PORT=8137
+URL="http://localhost:$PORT/"
+LOG="$HOME/Library/Logs/SpheroConsole.log"
+PY=/usr/bin/python3; [ -x "$PY" ] || PY="$(command -v python3)"
+
+find_chrome() {
+  for c in "/Applications/Google Chrome.app" "$HOME/Applications/Google Chrome.app"; do [ -d "$c" ] && { echo "$c"; return; }; done
+}
+CHROME="$(find_chrome)"
+if [ -z "$CHROME" ]; then
+  osascript -e 'display alert "Google Chrome is needed" message "Sphero Console uses Google Chrome for Bluetooth. Install Chrome, then open Sphero Console again."'
+  exit 1
+fi
+
+if ! curl -s -o /dev/null --max-time 1 "$URL"; then
+  if [ -n "$PY" ]; then
+    echo "$(date): serving $WEB on $URL" >>"$LOG"
+    nohup bash -c "cd \"$WEB\" && exec \"$PY\" -m http.server $PORT --bind 127.0.0.1" >>"$LOG" 2>&1 &
+    SERVER=$!
+    nohup bash -c "sleep 120; kill $SERVER" >/dev/null 2>&1 &
+    disown -a
+    for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -o /dev/null --max-time 1 "$URL" && break; sleep 0.3; done
+  else
+    echo "$(date): python3 not found; relying on Chrome's saved offline copy" >>"$LOG"
+  fi
+fi
+
+open -na "$CHROME" --args --app="$URL"

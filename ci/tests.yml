@@ -1,0 +1,22 @@
+# GitHub Actions workflow: runs the smoke test on every push.
+# To turn it on, move this file to .github/workflows/tests.yml (GitHub only runs workflows from there).
+name: tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright and Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Smoke test (simulated robot and webcam)
+        run: python tests/smoke_test.py

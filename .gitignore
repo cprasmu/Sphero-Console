@@ -1,0 +1,10 @@
+# build output (made by scripts/build.sh)
+dist/
+# test output
+tests/output/
+# macOS / editors / Python
+.DS_Store
+__pycache__/
+*.pyc
+.vscode/
+.idea/
