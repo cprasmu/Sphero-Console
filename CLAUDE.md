@@ -1,0 +1,149 @@
+# Notes for Claude: Sphero Console
+
+These are the working notes for this repository: how the code fits together, how to test and release it, and what we learned on a real robot. The README is the public front page. `docs/CLAUDE.md` is something else: it documents the page's control API (`window.spheroAgent`) for people. Personal setup details (the owner's robot, floor and camera) live in `CLAUDE.local.md`, which git ignores.
+
+## What this is
+
+A web app that drives and diagnoses a **Sphero Mini** over **Web Bluetooth** in Chrome, with an optional **webcam** (floor tracking, camera games, curling) and a control API so Claude, via the Claude in Chrome extension, can drive it.
+
+- Live at **https://cprasmu.github.io/Sphero-Console/** (GitHub Pages: branch `main`, folder root, `.nojekyll`).
+- Repository: https://github.com/cprasmu/Sphero-Console
+- Current version: see `VERSION` (1.8, build 9). History is in `CHANGELOG.md`.
+
+## Ground rules
+
+- **One file, no dependencies, no build step.** The whole app is `index.html`: HTML, CSS and one `<script>`. Keep it that way, with no frameworks and no bundler. Check syntax after edits by extracting the script and running `node --check` on it.
+- **Safety first.** STOP, the Space bar and touching the drive pad must always stop everything, including scripts, games, the autopilot and Claude. Every speed > 0 goes through `sendDrive()`, which applies the boost and the fence and keep-in-view guard. Don't add another path to the motors.
+- **Claude control is opt-in.** Every `spheroAgent` call that moves the robot calls `needAgent()`, which requires the "Allow Claude to control" tick. It resets on reload, deliberately.
+- **The camera is optional.** Everything must still work with no camera. Camera features hide themselves or explain what's needed when the camera is off or uncalibrated.
+- **User-facing text:** plain British English, short sentences, say what to do next. Log lines go through `log('INFO' | 'WARN' | 'ERR', text)`.
+- **Test with the simulator** (below) before shipping. Run it twice if a check looks flaky.
+- **New versions** are released through `scripts/bump-version.sh` + `scripts/build.sh` (below). The service worker's cache name **must** change with each build, or users keep the old offline copy.
+
+## Repository layout
+
+```
+index.html               the app (≈4,100 lines)
+sw.js                    service worker, network-first; cache name 'sphero-console-v<BUILD>'
+manifest.webmanifest     PWA manifest (relative paths, so it works under /Sphero-Console/)
+VERSION                  VERSION=… and BUILD=… (read by the scripts)
+mac/                     launcher script, Info.plist template, icon → "Sphero Console.app"
+skill/                   Claude skill (SKILL.md + README for the person) → sphero-mini-kit.skill
+scripts/build.sh         dist/: Mac app, Mac zip, web zip, .skill
+scripts/bump-version.sh  scripts/bump-version.sh 1.9 → VERSION, BUILD+1, sw.js cache name
+scripts/serve.sh         python http.server on 127.0.0.1:8137
+tests/                   smoke_test.py + mock_bluetooth.js + mock_camera.js
+ci/tests.yml             GitHub Actions workflow; move to .github/workflows/ to enable
+docs/                    CLAUDE.md (control API), PROTOCOL.md, images/
+dist/                    build output (git-ignored)
+```
+
+## Map of index.html
+
+The script's sections are marked with `/* ===` banners and `/* ---------- name ----------` sub-headings, so search for those. In order:
+
+1. **Sphero Mini over Web Bluetooth:** byte helpers, `PacketParser`, the `Sphero` class (connect, anti-DoS unlock, `send`, `roll`, `setLEDs`, sensor and collision commands), `SENSORS` definitions, `LineChart`.
+2. **App / UI:**
+   - `$`, `store` (localStorage with the prefix `sphero.`)
+   - `state` (`lastSample`, `mode`, `headingOffset`, `lastSent` …)
+   - heading offset helpers, who-is-driving (`takeControl`, `releaseControl`, `stopAuto`, `MODE_NAMES`)
+   - start-up boost (`boost`, `sendDrive`)
+   - logging, connection, device info, power polling, link stats
+   - sensor streaming (`onSensorPacket`: it tolerates stray wrong-size samples and only switches to raw fields after 25 in a row)
+   - 3D orientation view, driving (pad, keys, gamepad), phone tilt, LEDs and reactions, motor test, collision, raw console
+3. **Shared helpers for automatic modes:** `autoDrive`, `abortableDelay`.
+4. **Autopilot:** `runPath()`, a pure-pursuit controller.
+   - Look-ahead 14 cm; `doneCm` (default 7).
+   - Overshoot stop, stuck detection (4 s, or 1.5 s right after a fence block, reported as "edge of the camera picture" or "fence"), and a runaway guard.
+   - Also here: map frame, pan and zoom, the obstacle map, explore, `calibrateSurface()`.
+5. **Record & replay**, the **tilt game**, the **script runner** (`run(code)` sandbox: roll, driveTo, driveShape and so on).
+6. **Camera (optional):**
+   - 3×3 maths and `fitHomography` (normalized DLT), `inv3`, `applyH`.
+   - Camera on/off, tracking: `camProcess` uses an HSV mask and connected blobs, preferring the blob near the last detection so a reflection can't make the ball "jump". A real jump is accepted after 5 frames.
+   - Camera view drawing.
+   - `calibrateCamera`: 9 spots, leave-one-out outlier rejection, saves `cam.H`, `cam.calPts`, `cam.calPairs`.
+7. **Driving with the camera:**
+   - Steer by camera: `fuse`, a camera-minus-locator offset, latency-matched (`lagMs` 90) with EMA 0.2.
+   - `posRaw()`, `pixelToRaw` (picture → floor; `applyH(cam.H, x, y)` goes the other way).
+   - Click to go: `driveToRaw` and `preciseArrive` (up to 2 corrective hops, 3 cm).
+   - Route drawing.
+   - Fences: `fences.list` and `fenceBlocks(heading, speed)`, which looks ahead `6 + speed*0.1` cm with a 50 ms watchdog tick.
+   - Keep the ball in view: `viewGuard`, `viewPenalty`; the picture edge minus a margin acts as a fence.
+   - `autoAim()`.
+8. **Camera games:** the `cg` object; coin collector, race track (gates, laps, ghost, autopilot lap), follow me (`cgFindBlob` on a second hue), and curling (`cg.curl`, `curlThrow`, `curlStartGame`, `CURL_BURST = 1300` ms, `curlPower(len) = 50 + 1.6 × drag cm`). Also `cgDraw` and `cgTick`.
+9. **Claude drives by sight:** `sight`, `sightScan` (coloured objects), `sightTick` (the full-window "What Claude sees" overlay with a floor grid), `sightReport`, `sightGoTo`, `userToRaw`, `mapToPixel`, `pixelToMap`.
+10. **Remote control by Claude:** `window.spheroAgent`. Its `help()` text lists every call. Then floating panels, tabs, the main render loop `frame()` (it calls `cgTick` and `sightTick`), and PWA registration.
+
+Top-level `function` declarations are globals. They can be hot-patched in a running page with `(0, eval)(source)`. `const` bindings can't be.
+
+## Coordinate frames (the source of most bugs)
+
+- **Raw:** the robot's locator in cm (sensor value × 100). It's also the frame the camera homography was fitted in, so camera positions (`camFloor()`, `cgBall()`) are raw too. Raw axes don't rotate when the heading is reset.
+- **User/map:** raw minus `map.origin`, rotated by `state.headingOffset` (`locToUser`/`rawToUser`, inverse `userToRaw`). Heading 0 drives toward +y, heading 90 toward +x, and headings are clockwise degrees (`rotCW`). Auto-aim and the heading self-check rotate this frame, so **map coordinates change when the offset changes**.
+- **Video pixels:** `cam.H` maps raw to pixels (`applyH`), and `pixelToRaw` goes back. To remember a spot seen in the picture, keep its **video pixel**, not its map coordinates.
+- **After a page reload, `headingOffset` is unknown** (it isn't persisted). Run `autoAim()` before precise driving; curling does this at Start. A throw also corrects the offset by 0.6 × its error when it's off by more than 10°.
+- **Robot heading** = user heading + offset. `autoDrive(speed, userHeading)` handles that.
+
+## Testing (the simulator)
+
+```bash
+pip install playwright && python3 -m playwright install chromium
+python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
+```
+
+How the simulator works:
+- **`mock_bluetooth.js`:** a fake Mini that decodes real packets and runs simple physics.
+  - Start the ball at `__bot.x = -45; __bot.y = -15` (world cm). There's a box obstacle at x 20–60 / y 40–80.
+  - Walls default to x −90…130 / y −70…150; widen them with `window.__walls = [xMin, xMax, yMin, yMax]` before the mock loads.
+  - `__bot.hOff` scrambles the robot's heading, for testing auto-aim.
+- **`mock_camera.js`:** a canvas webcam that draws the ball in perspective, plus decoys. `window.__toy = { x, y }` adds a green card, and `__camProj(x, y)` gives its pixel.
+
+Testing tips:
+- Run Python with `-u` so output isn't buffered.
+- In `page.evaluate`, wrap long calls as `(async () => JSON.stringify(await …))()`.
+- After camera calibration, call `autoAim()` before checking `goTo` accuracy; otherwise the first drive can miss while the heading self-check settles.
+- Test camera features at a 1:1 device pixel ratio, but remember real Macs are 2×. Canvas maths uses CSS pixels (`sizeCanvas`).
+
+## Releasing
+
+1. Run `scripts/bump-version.sh 1.9`, which updates VERSION, BUILD and the sw.js cache name.
+2. Add an entry to `CHANGELOG.md`.
+3. Run the smoke test.
+4. Commit and push. Pages updates by itself.
+5. Run `scripts/build.sh`, then create a GitHub release (tag `v<version>`) and attach `dist/Sphero-Console-mac-<v>.zip`, `dist/sphero-console-web-<v>.zip` and `dist/sphero-mini-kit.skill`. Don't attach the unzipped `.app` folder: it loses its executable bit.
+6. If the skill's instructions changed, update `skill/SKILL.md`. Keep its name `sphero-mini-kit`.
+
+The Mac app is a shell launcher (`mac/SpheroConsole`). It serves `Contents/Resources/web` on 127.0.0.1:8137 for 2 minutes with `/usr/bin/python3 -m http.server`, then opens Chrome with `--app=`. Its executable bit must survive: keep `zip -y`, and `chmod 755` happens in build.sh.
+
+## Driving the real robot through Claude in Chrome
+
+1. **Use a normal tab.** Claude can only act in ordinary tabs in its own tab group: the Pages URL or http://localhost:8137/. It can't act in the Mac app's window, installed-app windows or `file://` pages. Each address keeps its own localStorage (boost, calibrations, curling target).
+2. **The person connects the robot.** They click Connect and pick it; Chrome requires a person for that. Then they tick **Allow Claude to control** and turn the camera on. The robot accepts **one** Bluetooth connection, so it must be disconnected elsewhere first.
+3. **Check:** `spheroAgent.status()`, `camera()`, `getBoost()`. On carpet, check the boost kick is right for that floor, because it's stored per address.
+4. **Precise driving:** `autoAim()` first. Then `look()` + screenshot, then `goTo`, `goToObject`, `route`, `curling` + `curlThrow`.
+5. **Screenshot pixels to video pixels:** multiply by `innerWidth / screenshotWidth`, subtract the `#sightView` rect and `sight.view.ox/oy`, divide by `sight.view.sc`, then use `pixelToMap`.
+6. **Tool output quirks:** the extension sometimes blocks tool output as "cookie/query string data". Return a few values joined into plain text instead of `JSON.stringify` of big objects. Don't leave an endless promise as the last expression.
+
+## Things learned on real hardware
+
+- **Carpet** needs a kick (about speed 110–120 for 350 ms) to break away, but the ball keeps rolling down to about 60. That's what the start-up boost and "Calibrate for this surface" are for. Coasting fooled the first calibration, so it measures after the momentum fades.
+- **Mini quirks:** it answers stabilisation (16:0C), SKU (11:38) and uptime (11:39) with ERR 2 "bad command id". That's harmless and logged at connect.
+- **Collision config:** sources disagree on the order of the thresholds, so all four are set to the same value. The default threshold is 50.
+- **Webcam colour:** a Logitech C920e on macOS exposes no focus or exposure controls to the browser (`getCapabilities()` returns `{}`). Its auto exposure renders the magenta LED as blue-white (tracking hue ≈ 190–212°), which works fine.
+- **Camera calibration:** with the webcam mounted low it reached 1.5–2 cm typical error. Measured drift after a square without the camera: about 7.5 cm.
+- **Colour finding (sight):** it misses pale markers (light orange post-its), and warm wooden furniture reads as "orange". Strong pink, red, yellow and green work best; avoid blue (the ball looks blue).
+- **Reflections:** a bright reflection once hijacked tracking and caused a run-away, which the jump gate in `camProcess` now prevents.
+- **Thick paper markers** make the ball wobble on their edges, so thin post-its are better.
+- **Real accuracy by sight:** 2–3 cm to a target; a figure-of-eight around two markers was within about 3 cm of the line for half the run.
+- **Curling on thick carpet:** power 205 went about 96 cm with the 1.3 s push. A 0.6 s push was far too short.
+
+## Ideas and backlog
+
+- **3Dconnexion SpaceMouse:** drive with WebHID. Push or tilt the cap to roll, twist to steer or aim, buttons for STOP and the boost.
+  - **Catch:** with 3Dconnexion's driver (3DxWare) running, WebHID receives no input reports, so the user must quit the driver while driving.
+  - Report formats differ by model: older devices send translation (report 1) and rotation (report 2) separately, while wireless ones combine them. Ask the model.
+  - Test with a fake HID device in the simulator.
+- **Measurements:** true speed calibration (speed units → cm/s with the camera), a slip map, response time, recording video with telemetry.
+- **Games:** Simon says with coloured pads, race-the-Claude (touch every marker), slalom gates, hot-and-cold.
+- **Sight:** better detection of pale markers (adaptive saturation), auto-detect the curling target from the picture.
+- The owner's personal skill (`sphero-mini-console`) predates the camera features.

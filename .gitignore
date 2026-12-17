@@ -8,3 +8,6 @@ __pycache__/
 *.pyc
 .vscode/
 .idea/
+
+# personal notes for Claude (not shared)
+CLAUDE.local.md
