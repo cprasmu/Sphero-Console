@@ -62,6 +62,22 @@ async def main(args):
         await wait(300)
         check('picking a robot that is already connected is refused; two robots is the limit for now', refused and 'Up to 2 robots' in await pg.inner_text('#log') and len(await ev('spheroAgent.robots()')) == 2)
 
+        # --- details: the Power, Device, Sensor stream, 3D, Collision and Link health panels follow "Show details" ---
+        await (await row('b')).locator('.rbView').click()
+        await wait(2500)
+        info_b = await pg.inner_text('#info')
+        posx_b = await js("+document.getElementById('v_posX').textContent")
+        badges = await js("[...document.querySelectorAll('.viewBadge')].map(b => (b.hidden ? '' : b.textContent)).join('|')")
+        volt_b = await pg.inner_text('#volt')
+        rate_b = await js("sensorRate(robots[1].st.sensorTimes)")
+        check('"Show details" on B: the Device, Power and Sensor stream panels show robot B', 'SM-TEST2' in info_b and abs(posx_b - 100) < 2 and badges.count('Green') == 6 and 'V' in volt_b and rate_b > 5,
+              f"device {'SM-TEST2' in info_b}, posX {posx_b}, {badges.count('Green')} badges, {volt_b}, {rate_b:.1f} Hz")
+        await (await row('a')).locator('.rbView').click()
+        await wait(2000)
+        info_a = await pg.inner_text('#info')
+        posx_a = await js("+document.getElementById('v_posX').textContent")
+        check('and back to robot A', 'SM-TEST\n' in info_a + '\n' and 'SM-TEST2' not in info_a and abs(posx_a + 100) < 2, f"posX {posx_a}")
+
         # --- driving: the controls drive the picked robot only ---
         b0 = await bots()
         await pg.keyboard.down('KeyW')

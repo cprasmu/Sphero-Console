@@ -4,6 +4,7 @@
 - **Connect another** now adds a second Mini instead of replacing the first.
 - A new **Robots** card lists each robot: name and colour (both editable, and remembered per robot), battery, position, **Drive this**, Identify, Set forward, Disconnect/Reconnect.
 - The pad, keys, Xbox controller (all modes) and phone tilt drive the robot you pick. The second robot gets the same start-up boost, its own heading and its own sensor stream.
+- **Show details** on a robot's row makes the Power, Device, Sensor stream, 3D orientation, Collision and Link health panels show that robot, with a coloured badge in each panel's title. The second robot streams the same sensors as the first.
 - STOP, Space and B stop both robots. Picking a robot that's already connected is refused. If the second robot disconnects, the controls go back to robot A.
 - Robot A keeps every existing feature (autopilot, map, camera, games, scripts, Claude).
 - New `spheroAgent.robots()`. The simulator now has two robots (`__bots[0]`, `__bots[1]`), and there's a new `tests/multi_robot_test.py`.

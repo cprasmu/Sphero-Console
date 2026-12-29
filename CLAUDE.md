@@ -98,7 +98,11 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 - **The model:** `robots` is a list of `{ id: 'a' | 'b', primary, team, sphero, st }`.
   - **Robot A** (`primary`) *is* the global `sphero` + `state`, so every older feature keeps working unchanged.
   - **Extra robots** (`makeExtraRobot`) have their own `Sphero` instance and a small state (`newRobotState()`: `lastSample`, `lastSent`, `lastReq`, `lastHeading`, `headingOffset`, `voltage`, boost timing).
-  - Their sensors stream a fixed mask (`EXTRA_MASK`: attitude, position, velocity at 100 ms), decoded by `extraSensorPacket`.
+  - Their sensors are described under "Details panels" below.
+- **Details panels:** `viewR()` is the robot shown in the Power, Device, Sensor stream, 3D, Collision and Link health panels (`viewRobotId`, set with **Show details** / `selectViewRobot`, which clears the charts).
+  - `showSample()` feeds the value table, charts, recording and 3D view. `showPower()` feeds the Power panel.
+  - `readInfo()`, `renderStats()` and `drawOrientation()` read `viewR()`. Robot A's map, fusion and autopilot side effects stay in `onSensorPacket()`.
+  - Extra robots stream `extraLayout()`: A's selected sensors plus attitude, position and velocity, re-sent by `restreamExtras()` whenever A's streaming changes. They're decoded by `extraSensorPacket()` using `r.st.activeFields`.
 - **Manual controls:** `driveTarget()` is the robot the manual controls drive (`driveRobotId`, chosen with **Drive this** / `selectDriveRobot`; it falls back to A). `driveTick()` and the controller module (`drvSt()`) use it. `robotSend(r, speed, heading)` sends to any robot, with the start-up boost.
 - **Robot A only, for now:** automatic modes (`state.mode`: autopilot, replay, scripts, games, Claude's calls), fences, keep-in-view, the camera, the map and macros all act on robot A.
 - **Safety:** `stopDrive()` stops every robot (`stopExtraRobots`).
@@ -121,7 +125,7 @@ pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
 python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
 python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
-python3 tests/multi_robot_test.py      # 13 checks for two robots in one page (B47), about 1 minute
+python3 tests/multi_robot_test.py      # 15 checks for two robots in one page (B47), about 1 minute
 ```
 
 How the simulator works:

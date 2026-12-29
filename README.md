@@ -30,6 +30,7 @@ Connect a second Mini with **Connect another** (top right). The **Robots** card 
 - a name and a colour you can change (the colour is its light)
 - battery and position
 - **Drive this**: the pad, keys, Xbox controller and phone tilt then drive that robot
+- **Show details**: the Power, Device, Sensor stream, 3D orientation, Collision and Link health panels show that robot (each panel's title says which)
 - **Identify**: flashes its lights
 - **Set forward**
 - Disconnect / Reconnect
