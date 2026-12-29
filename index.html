@@ -27,6 +27,14 @@
   .pill.bad { color: var(--bad); border-color: #5c2e2e; }
   #cgRaceRow[hidden], #cgFollowRow[hidden], #cgCurlRow[hidden], #padRow[hidden] { display: none; }
   .padbox { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0 8px; }
+  .robotrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 4px; border-bottom: 1px solid var(--line); border-radius: 6px; }
+  .robotrow.driving { background: rgba(76,194,255,.07); }
+  .robotrow.flash { animation: flash .6s; }
+  .robotrow .right { flex-basis: 100%; margin-left: 36px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .robotrow .rbColour { width: 28px; height: 24px; padding: 0; border: none; background: none; }
+  .robotrow .rbLabel { width: 110px; }
+  .robotrow .rbLive { flex-basis: 100%; margin: 0 0 0 36px; }
+  .robotrow .rbDev { white-space: nowrap; }
   .meter { display: inline-block; width: 80px; height: 8px; background: #1d222b; border-radius: 4px; overflow: hidden; vertical-align: middle; }
   .meter > span { display: block; height: 100%; width: 100%; background: var(--accent); transition: width .1s; }
   #padHelp { position: fixed; inset: 0; z-index: 210; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
@@ -175,8 +183,12 @@
 <main>
   <!-- ============ LEFT: CONTROL ============ -->
   <div class="col">
+    <section class="card" id="robotsCard">
+      <h2>Robots</h2>
+      <div id="robotList"><p class="hint" style="margin:0">Connect a robot to start.</p></div>
+    </section>
     <section class="card disabled-when-off" id="driveCard">
-      <h2>Drive <span class="right"><span class="pill busy" id="modeBadge"></span><span class="muted" id="driveReadout">0 / 0°</span></span></h2>
+      <h2>Drive <span class="right"><span class="pill" id="driveRobot" hidden title="The robot the pad, keys, controller and phone tilt drive"></span><span class="pill busy" id="modeBadge"></span><span class="muted" id="driveReadout">0 / 0°</span></span></h2>
       <canvas id="joy" width="300" height="300"></canvas>
       <div class="row"><label for="maxSpeed">Max speed</label><input id="maxSpeed" type="range" min="20" max="255" value="140"><span class="val" id="maxSpeedV">140</span></div>
       <div class="row" style="gap:8px"><label for="boostOn" style="min-width:0">Start-up boost</label><input type="checkbox" id="boostOn" checked>
@@ -639,11 +651,12 @@ class Sphero extends EventTarget {
   }
   _emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
-  async request() {
+  async request(taken = []) {
     const device = await navigator.bluetooth.requestDevice({
       filters: [{ namePrefix: 'SM-' }, { services: [UUID.apiService] }],
       optionalServices: [UUID.apiService, UUID.dfuService, 'battery_service'],
     });
+    if (taken.includes(device)) { const e = new Error(`${device.name || 'That robot'} is already connected in this page. Pick the other one.`); e.name = 'AlreadyConnected'; throw e; }
     if (this.device && this.device !== device) this.device.removeEventListener('gattserverdisconnected', this._onDisconnect);
     this.device = device;
     device.addEventListener('gattserverdisconnected', this._onDisconnect);
@@ -1072,8 +1085,10 @@ async function onConnected() {
 }
 
 $('#btnConnect').onclick = async () => {
-  try { await sphero.request(); }
+  if (sphero.connected) return connectExtraRobot();         // B47: "Connect another" adds a second robot
+  try { await sphero.request(robots.filter(r => !r.primary && r.sphero.device).map(r => r.sphero.device)); }
   catch (e) {
+    if (e.name === 'AlreadyConnected') { log('INFO', e.message); return; }
     if (e.name !== 'NotFoundError') { log('ERR', 'connect: ' + e.message); setStatus('bad', 'Connect failed'); }
     else if (!sphero.connected) setStatus('', 'Disconnected');
   }
@@ -1089,6 +1104,183 @@ $('#btnSleep').onclick = async () => {
   try { await sphero.sleep(); log('INFO', 'sleep command accepted. The robot will disconnect shortly.'); } catch (e) { log('ERR', e.message); }
 };
 window.addEventListener('beforeunload', () => { try { sphero.disconnect(); } catch {} });
+
+/* ---------- robots (backlog B47: more than one Mini in one page) ----------
+   Robot A is the main robot: it's the global `sphero` + `state`, and every existing feature (autopilot, map,
+   camera, games, scripts, Claude) works on it. Further robots each get their own Sphero connection and their
+   own small state (sensors, position, heading, boost timing, battery, light), are listed in the Robots card,
+   and can be picked as the one the manual controls drive (pad, keys, Xbox controller, phone tilt).
+   STOP, Space and the controller's B stop every robot. */
+const ROBOT_TEAM = [{ id: 'a', colour: '#00a2ff', name: 'Blue' }, { id: 'b', colour: '#00ff00', name: 'Green' }, { id: 'c', colour: '#ff8000', name: 'Orange' }];
+const MAX_ROBOTS = 2;
+const robotMetaAll = store.get('robots.meta', {});
+function robotMeta(r) {
+  const key = r.sphero.device && (r.sphero.device.id || r.sphero.device.name), m = key && robotMetaAll[key];
+  return { label: (m && m.label) || r.team.name, colour: (m && m.colour) || r.team.colour };
+}
+function saveRobotMeta(r, patch) {
+  const key = r.sphero.device && (r.sphero.device.id || r.sphero.device.name); if (!key) return;
+  robotMetaAll[key] = { ...robotMeta(r), ...patch }; store.set('robots.meta', robotMetaAll); renderRobots(true);
+}
+function newRobotState() {
+  return { lastSample: {}, lastSent: { speed: 0, heading: 0 }, lastReq: { speed: 0, heading: 0 }, lastHeading: 0, headingOffset: 0,
+           voltage: null, collisions: 0, boostUntil: 0, boostTimer: null, pollTimer: null, connectedAt: 0, status: 'disconnected' };
+}
+const robots = [{ id: 'a', primary: true, team: ROBOT_TEAM[0], sphero, st: state }];
+let driveRobotId = 'a';
+const robotById = id => robots.find(r => r.id === id);
+/* the robot the manual controls drive: the picked one if it's connected, else robot A */
+function driveTarget() { const r = robotById(driveRobotId); return r && (r.primary || r.sphero.connected) ? r : robots[0]; }
+const drvSt = () => driveTarget().st;
+function selectDriveRobot(id) {
+  const r = robotById(id); if (!r || (!r.primary && !r.sphero.connected)) return false;
+  if (driveRobotId === id) return true;
+  stopDrive(); driveRobotId = id;
+  if (typeof ctl !== 'undefined') { ctl.racing.heading = null; ctl.aimHeading = null; }
+  log('INFO', `the controls now drive ${robotMeta(r).label}${r.primary ? ' (robot A)' : ''}`);
+  renderRobots(true); return true;
+}
+function robotLed(r, hex) {
+  if (!r.sphero.connected) return;
+  if (r.primary) { setManualColor(hex); return; }
+  const [R, G, B] = hexToRgb(hex); r.sphero.setMainLED(R, G, B);
+}
+/* drive an extra robot: the same start-up boost as robot A (shared kick / min settings), its own timing */
+function robotSend(r, speed, heading) {
+  if (r.primary) { sendDrive(speed, heading); return; }
+  const st = r.st, now = performance.now(), s = st.lastSample; let eff = speed;
+  if (boost.on && speed > 0) {
+    eff = Math.max(speed, boost.min);
+    const rolling = s.t && Date.now() - s.t < 500 && 'velX' in s && Math.hypot(s.velX, s.velY) > 6;
+    if (st.lastReq.speed === 0 && !rolling && now > st.boostUntil) {
+      st.boostUntil = now + boost.ms; clearTimeout(st.boostTimer);
+      st.boostTimer = setTimeout(() => { const q = st.lastReq; if (q.speed > 0 && r.sphero.connected) r.sphero.drive(Math.max(q.speed, boost.min), q.heading); }, boost.ms);
+    }
+    if (now < st.boostUntil) eff = Math.max(eff, boost.start);
+  }
+  st.lastReq = { speed, heading }; r.sphero.drive(eff, heading);
+}
+function stopExtraRobots() {
+  for (const r of robots) if (!r.primary && r.sphero.connected) {
+    clearTimeout(r.st.boostTimer); r.sphero.drive(0, r.st.lastHeading);
+    r.st.lastSent = { speed: 0, heading: r.st.lastHeading }; r.st.lastReq = { speed: 0, heading: r.st.lastHeading };
+  }
+}
+/* sensors for an extra robot: attitude, position and velocity every 100 ms, in a fixed order */
+const EXTRA_MASK = 0x40000 | 0x20000 | 0x10000 | 0x40 | 0x20 | 0x10 | 0x08, EXTRA_FIELDS = ['pitch', 'roll', 'yaw', 'posX', 'posY', 'velX', 'velY'];
+function extraSensorPacket(r, d) {
+  if (d.length !== EXTRA_FIELDS.length * 4) return;                     // ignore the odd stray sample
+  const u = Uint8Array.from(d), dv = new DataView(u.buffer), s = { t: Date.now() };
+  EXTRA_FIELDS.forEach((f, i) => { const v = dv.getFloat32(i * 4, false); s[f] = /^(pos|vel)/.test(f) ? v * 100 : v; });
+  r.st.lastSample = s;
+}
+async function setupExtraRobot(r) {
+  const sp = r.sphero, st = r.st;
+  st.connectedAt = Date.now(); st.lastSent = { speed: 0, heading: 0 }; st.lastReq = { speed: 0, heading: 0 }; st.lastHeading = 0;
+  try { await sp.setStabilization(true); } catch {}
+  robotLed(r, robotMeta(r).colour); sp.setBackLED(0);
+  try { await sp.setSensorStreaming(100, EXTRA_MASK, 0); } catch (e) { log('ERR', `${robotMeta(r).label}: sensors: ${e.message}`); }
+  try { await sp.configureCollision(+$('#colSens').value || 50); } catch {}
+  const poll = async () => { try { st.voltage = await sp.batteryVoltage(); } catch {} };
+  await poll(); clearInterval(st.pollTimer); st.pollTimer = setInterval(poll, 5000);
+}
+function makeExtraRobot() {
+  const team = ROBOT_TEAM[robots.length] || ROBOT_TEAM[ROBOT_TEAM.length - 1];
+  const r = { id: team.id, primary: false, team, sphero: new Sphero(), st: newRobotState() };
+  r.sphero.addEventListener('log', e => { if (e.detail.dir !== 'INFO' || /anti-DoS/.test(e.detail.text)) return; log(e.detail.dir, `[${robotMeta(r).label}] ${e.detail.text}`); });
+  r.sphero.addEventListener('async', e => {
+    const p = e.detail;
+    if (p.did === DEV.SENSOR && p.cid === 0x02) extraSensorPacket(r, p.data);
+    else if (p.did === DEV.SENSOR && p.cid === 0x12) { r.st.collisions++; if (driveTarget() === r) padRumble('bump'); flashRobotRow(r); }
+  });
+  r.sphero.addEventListener('status', async e => {
+    const st = e.detail.state; r.st.status = st;
+    if (st === 'connected') { log('INFO', `connected to ${e.detail.name} as ${robotMeta(r).label} (robot ${r.id.toUpperCase()})`); await setupExtraRobot(r); }
+    if (st === 'disconnected') {
+      clearInterval(r.st.pollTimer); r.st.pollTimer = null; clearTimeout(r.st.boostTimer);
+      log('INFO', `${robotMeta(r).label} disconnected`);
+      if (driveRobotId === r.id) { driveRobotId = 'a'; log('INFO', 'the controls drive robot A again'); }
+    }
+    renderRobots(true);
+  });
+  return r;
+}
+async function connectExtraRobot() {
+  let r = robots.find(x => !x.primary && !x.sphero.connected);
+  if (!r) {
+    if (robots.length >= MAX_ROBOTS) { log('INFO', `Up to ${MAX_ROBOTS} robots for now.`); return; }
+    r = makeExtraRobot(); robots.push(r);
+  }
+  try { await r.sphero.request(robots.filter(x => x !== r && x.sphero.device).map(x => x.sphero.device)); }
+  catch (e) {
+    if (e.name === 'AlreadyConnected') log('INFO', e.message);
+    else if (e.name !== 'NotFoundError') log('ERR', 'connect another: ' + e.message);
+    if (!r.sphero.device) robots.splice(robots.indexOf(r), 1);
+  }
+  renderRobots(true);
+}
+async function identifyRobot(r) {
+  if (!r.sphero.connected) return;
+  const colour = robotMeta(r).colour, [R, G, B] = hexToRgb(colour);
+  for (let i = 0; i < 3; i++) {
+    r.sphero.setMainLED(255, 255, 255); r.sphero.setBackLED(255); await new Promise(z => setTimeout(z, 180));
+    r.sphero.setMainLED(0, 0, 0); r.sphero.setBackLED(0); await new Promise(z => setTimeout(z, 140));
+  }
+  if (r.primary) { led.last = null; ledTick(true); applyBackLED(); } else { r.sphero.setMainLED(R, G, B); }
+}
+async function robotSetForward(r) {
+  if (!r.sphero.connected) return;
+  if (r.primary) { $('#btnSetForward').click(); return; }
+  try { await r.sphero.resetHeading(); r.st.lastHeading = 0; r.st.lastSent = { speed: 0, heading: 0 }; log('INFO', `${robotMeta(r).label}: this direction is now forward`); }
+  catch (e) { log('ERR', e.message); }
+}
+function flashRobotRow(r) { const row = document.querySelector(`[data-robot="${r.id}"]`); if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } }
+let robotsRendered = '';
+function renderRobots(force) {
+  const box = $('#robotList'); if (!box) return;
+  const pct = v => v ? Math.round(clamp((v - 3.5) / 0.7, 0, 1) * 100) + '%' : '–';
+  const rows = robots.map(r => {
+    const m = robotMeta(r), on = r.sphero.connected, s = r.st.lastSample, drive = driveTarget() === r;
+    const pos = 'posX' in s ? `${s.posX.toFixed(0)}, ${s.posY.toFixed(0)} cm` : '–';
+    return { r, m, on, drive, key: [r.id, m.label, m.colour, on, drive, r.sphero.device && r.sphero.device.name].join('|'),
+             live: `${on ? 'connected' : r.sphero.device ? 'disconnected' : 'not connected'} · battery ${on ? pct(r.st.voltage) : '–'} · position ${on ? pos : '–'}` };
+  });
+  const sig = rows.map(x => x.key).join('#');
+  if (force || sig !== robotsRendered) {
+    robotsRendered = sig;
+    box.innerHTML = rows.map(({ r, m, on, drive }) => `
+      <div class="robotrow${drive ? ' driving' : ''}" data-robot="${r.id}">
+        <input type="color" class="rbColour" value="${m.colour}" title="This robot's colour (its light)">
+        <input type="text" class="rbLabel" value="${m.label.replace(/"/g, '&quot;')}" maxlength="16" title="Name this robot">
+        <span class="muted rbDev">${r.id.toUpperCase()}${r.sphero.device ? ' · ' + (r.sphero.device.name || '') : ''}</span>
+        <span class="right">
+          <button class="small rbDrive${drive ? ' primary' : ''}" ${on || r.primary ? '' : 'disabled'} title="The pad, keys, Xbox controller and phone tilt drive this robot">${drive ? 'Driving' : 'Drive this'}</button>
+          <button class="small rbIdent" ${on ? '' : 'disabled'} title="Flash its lights">Identify</button>
+          <button class="small rbFwd" ${on ? '' : 'disabled'} title="Make the way it faces 'forward'">Set forward</button>
+          ${r.primary ? '' : on ? '<button class="small rbDisc">Disconnect</button>' : r.sphero.device ? '<button class="small rbRecon">Reconnect</button><button class="small rbForget">Remove</button>' : ''}
+        </span>
+        <div class="hint rbLive"></div>
+      </div>`).join('') + (sphero.connected && robots.length < MAX_ROBOTS ? '<p class="hint" style="margin:6px 0 0">Wake your other Mini and press <b>Connect another</b> (top right) to add it.</p>' : '');
+    box.querySelectorAll('.robotrow').forEach(row => {
+      const r = robotById(row.dataset.robot);
+      row.querySelector('.rbColour').oninput = e => { saveRobotMeta(r, { colour: e.target.value }); robotLed(r, e.target.value); };
+      row.querySelector('.rbLabel').onchange = e => saveRobotMeta(r, { label: e.target.value.trim() || r.team.name });
+      row.querySelector('.rbDrive').onclick = () => selectDriveRobot(r.id);
+      row.querySelector('.rbIdent').onclick = () => identifyRobot(r);
+      row.querySelector('.rbFwd').onclick = () => robotSetForward(r);
+      const q = (c, fn) => { const b = row.querySelector(c); if (b) b.onclick = fn; };
+      q('.rbDisc', () => { stopExtraRobots(); r.sphero.disconnect(); });
+      q('.rbRecon', async () => { try { await r.sphero.open(); } catch (e) { log('ERR', 'reconnect: ' + e.message); } });
+      q('.rbForget', () => { if (driveRobotId === r.id) driveRobotId = 'a'; robots.splice(robots.indexOf(r), 1); renderRobots(true); });
+    });
+  }
+  rows.forEach(({ r, live }) => { const el = box.querySelector(`[data-robot="${r.id}"] .rbLive`); if (el) el.textContent = live; });
+  const t = driveTarget(), badge = $('#driveRobot');
+  if (badge) { badge.hidden = robots.length < 2; badge.textContent = '● ' + robotMeta(t).label; badge.style.color = robotMeta(t).colour; }
+}
+setInterval(() => renderRobots(false), 500);
+renderRobots(true);
+window.addEventListener('beforeunload', () => { for (const r of robots) if (!r.primary) try { r.sphero.disconnect(); } catch {} });
 
 /* ---------- device info ---------- */
 const ver = d => d.length >= 6 ? `${u16(d, 0)}.${u16(d, 2)}.${u16(d, 4)}` : hex(d);
@@ -1645,6 +1837,7 @@ async function padMacroPlay(slot) {
   if (m.rec) return;
   if (state.mode === 'replay' && m.playing) { const was = m.playing; stopAuto('stopped'); if (was === slot) return; }
   if (!sphero.connected) return;
+  if (!driveTarget().primary) { padToast('Macros play on robot A for now'); return; }
   if (!ev || ev.length < 2) { padToast(`Nothing on ${slot === 'L' ? '◀' : '▶'} yet. Hold View and press ${slot === 'L' ? '◀' : '▶'} to record.`, 3000); return; }
   const ac = new AbortController(); takeControl('replay', ac); m.playing = slot; padStatus();
   try {
@@ -1663,24 +1856,24 @@ function padTankGuard() {
   return blocked;
 }
 function padTank(l, r, now) {
-  const t = ctl.tank;
-  if (!sphero.connected || state.aiming) return;
+  const t = ctl.tank, T = t.active ? t.robot : driveTarget();
+  if (!T.sphero.connected || (T.primary && state.aiming)) return;
   const max = padMax(); let L = Math.round(l * max), R = Math.round(r * max);
   if (!t.active) {
     if (!L && !R) return;
-    if (state.mode && state.mode !== 'game') stopAuto('stopped: you took manual control');
-    if (state.mode) return;
-    t.active = true; t.l = t.r = 0; log('INFO', 'tank mode: driving the two motors directly');
+    if (T.primary && state.mode && state.mode !== 'game') stopAuto('stopped: you took manual control');
+    if (T.primary && state.mode) return;
+    t.active = true; t.robot = T; t.l = t.r = 0; log('INFO', 'tank mode: driving the two motors directly');
   }
-  if ((L || R) && padTankGuard()) L = R = 0;
+  if ((L || R) && T.primary && padTankGuard()) L = R = 0;   // fences and the camera's edge belong to robot A
   if (t.busy || ((L === t.l && R === t.r) && now - t.sentAt < 900)) return;
   t.busy = true; t.l = L; t.r = R; t.sentAt = now;
-  sphero.rawMotors(L, R).catch(e => log('ERR', e.message)).finally(() => { t.busy = false; });
+  T.sphero.rawMotors(L, R).catch(e => log('ERR', e.message)).finally(() => { t.busy = false; });
 }
 function padTankOff() {
   const t = ctl.tank; if (!t.active) return;
-  t.active = false; t.l = t.r = 0;
-  if (sphero.connected) sphero.rawMotors(0, 0).then(() => sphero.drive(0, state.lastHeading)).catch(() => {});
+  const T = t.robot || robots[0]; t.active = false; t.l = t.r = 0; t.robot = null;
+  if (T.sphero.connected) T.sphero.rawMotors(0, 0).then(() => T.sphero.drive(0, T.st.lastHeading)).catch(() => {});
 }
 
 /* B09 drift tricks: a quick LT tap while driving and turning throws the ball into a full spin */
@@ -1690,7 +1883,7 @@ function padTrickUI() {
 }
 function padStartSpin(dir, speed, now) {
   const t = ctl.trick, lo = boost.on ? boost.min : 40;
-  t.spin = { start: now, dur: 750, h0: state.lastHeading, dir: dir || 1, speed: Math.round(clamp(speed, lo + 15, 200)) };
+  t.spin = { start: now, dur: 750, h0: drvSt().lastHeading, dir: dir || 1, speed: Math.round(clamp(speed, lo + 15, 200)) };
   padRumble('trick');
 }
 function padSpinCmd(now) {
@@ -1777,7 +1970,7 @@ function pollGamepad() {
   if (down(BTN.R3)) { if (director.on) directorReset(); else { $('#btnSetForward').click(); ctl.racing.heading = 0; ctl.aimHeading = null; padToast('This way is now forward'); } }
   // LT tap = drift spin (B09): pressed and released within 250 ms while moving and turning
   const ltOn = value(BTN.LT) > 0.5, ltWas = !!ctl.prev.ltOn;
-  if (ltOn && !ltWas) { ctl.trick.ltAt = now; ctl.trick.ltSpeed = state.lastSent.speed; ctl.trick.ltTurn = ctl.mode === 'racing' ? lx : (Math.hypot(lx, ly) > 0.5 ? (lx || 1) : 0); }
+  if (ltOn && !ltWas) { ctl.trick.ltAt = now; ctl.trick.ltSpeed = drvSt().lastSent.speed; ctl.trick.ltTurn = ctl.mode === 'racing' ? lx : (Math.hypot(lx, ly) > 0.5 ? (lx || 1) : 0); }
   if (!ltOn && ltWas && now - ctl.trick.ltAt < 250 && ctl.mode !== 'tank' && ctl.trick.ltSpeed > 30 && Math.abs(ctl.trick.ltTurn) > 0.35 && !ctl.trick.spin)
     padStartSpin(Math.sign(ctl.trick.ltTurn), ctl.trick.ltSpeed, now);
   ctl.prev = p.buttons.map(b => b.pressed); ctl.prev.ltOn = ltOn;
@@ -1791,7 +1984,7 @@ function pollGamepad() {
 
   if (ctl.mode === 'racing') {                                 // B04
     state.pad.x = state.pad.y = 0;
-    const r = ctl.racing; if (r.heading === null) r.heading = state.lastHeading;
+    const r = ctl.racing; if (r.heading === null) r.heading = drvSt().lastHeading;
     const idle = rt < 0.05 && lt < 0.3, steer = lx + (idle && !director.on && !curling ? rx : 0);
     r.heading = (r.heading + steer * PAD_TURN_RATE * dt + 360) % 360;
     const max = padMax(), lo = boost.on ? Math.min(boost.min, max) : 0;
@@ -1800,7 +1993,7 @@ function pollGamepad() {
     else if (rt >= 0.05 && lt < 0.3) { speed = lo + rt * (max - lo); r.brakeAt = 0; r.reversing = false; }
     else if (lt >= 0.3) {                                       // brake; keep holding when stopped to reverse
       if (!r.brakeAt) r.brakeAt = now;
-      if (!r.reversing && state.lastSent.speed === 0 && now - r.brakeAt > 450) r.reversing = true;
+      if (!r.reversing && drvSt().lastSent.speed === 0 && now - r.brakeAt > 450) r.reversing = true;
       if (r.reversing) { speed = lo + lt * Math.max(0, max * 0.6 - lo); heading = (r.heading + 180) % 360; }
     } else { r.brakeAt = 0; r.reversing = false; }
     if (!speed && !steer && lt < 0.3 && !turbo) return;
@@ -1813,16 +2006,16 @@ function pollGamepad() {
   if (turbo) {
     const t = ctl.turbo;
     if (mag > 0.3) t.heading = Math.round((Math.atan2(lx, -ly) * 180 / Math.PI + 360) % 360);
-    else if (t.heading === null) t.heading = state.lastHeading;
+    else if (t.heading === null) t.heading = drvSt().lastHeading;
     state.pad.x = state.pad.y = 0; state.padCmd = { speed: tSpeed, heading: t.heading, manual: true, at: now }; return;
   }
   if (mag === 0 && Math.abs(rx) > 0 && !director.on && !curling) {   // B05 right-stick aim: turn on the spot
-    if (ctl.aimHeading === null || now > ctl.aimingUntil + 400) ctl.aimHeading = state.lastHeading;
-    if (now > ctl.aimingUntil && sphero.connected) sphero.setBackLED(255);
+    if (ctl.aimHeading === null || now > ctl.aimingUntil + 400) ctl.aimHeading = drvSt().lastHeading;
+    if (now > ctl.aimingUntil && driveTarget().sphero.connected) driveTarget().sphero.setBackLED(255);
     ctl.aimHeading = (ctl.aimHeading + rx * PAD_TURN_RATE * dt + 360) % 360; ctl.aimingUntil = now + 900;
     state.pad.x = state.pad.y = 0; state.padCmd = { speed: 0, heading: Math.round(ctl.aimHeading), manual: Math.abs(rx) > 0.3, at: now }; return;
   }
-  if (ctl.aimingUntil && now > ctl.aimingUntil) { ctl.aimingUntil = 0; ctl.aimHeading = null; if (sphero.connected) applyBackLED(); }
+  if (ctl.aimingUntil && now > ctl.aimingUntil) { ctl.aimingUntil = 0; ctl.aimHeading = null; const T = driveTarget(); if (T.primary) { if (sphero.connected) applyBackLED(); } else if (T.sphero.connected) T.sphero.setBackLED(0); }
   state.pad.x = mag ? p.axes[0] : 0; state.pad.y = mag ? p.axes[1] : 0;
   padStatus();
 }
@@ -1838,17 +2031,18 @@ function currentVector() {
   return keyVector();
 }
 function driveTick() {
-  if (!sphero.connected || state.aiming || ctl.tank.active) return;
+  const T = driveTarget(), TS = T.st;                       // B47: the robot the manual controls drive
+  if (!T.sphero.connected || (T.primary && state.aiming) || ctl.tank.active) return;
   const now = performance.now();
   if (now - ctl.polledAt > 250) { state.pad.x = state.pad.y = 0; state.padCmd = null; }   // page hidden: never keep driving on a stale stick
   const cmd = !state.joy.active && state.padCmd && now - state.padCmd.at < 250 ? state.padCmd : null;   // racing / turbo / spin / aim from the controller
   const v = currentVector(), mag = Math.min(1, Math.hypot(v.x, v.y));
-  if (state.mode) {
+  if (state.mode && T.primary) {                            // automatic modes run on robot A
     // Any deliberate manual input takes control back from automatic modes (except the game, which uses the ball itself).
     if (state.mode !== 'game' && (mag > 0.3 || (cmd && cmd.manual))) { log('INFO', `${MODE_NAMES[state.mode]} stopped: manual input`); stopAuto('stopped: you took manual control'); }
     else return;
   }
-  let speed = 0, heading = state.lastHeading;
+  let speed = 0, heading = TS.lastHeading;
   if (cmd) { speed = cmd.speed; heading = cmd.heading; }
   else if (mag > 0.08) {
     heading = Math.round((Math.atan2(v.x, -v.y) * 180 / Math.PI + 360) % 360);
@@ -1856,21 +2050,22 @@ function driveTick() {
     speed = Math.round(lo + mag * (max - lo));
   }
   $('#driveReadout').textContent = `${speed} / ${heading}°`;
-  const ls = state.lastSent;
+  const ls = TS.lastSent;
   const changed = speed !== ls.speed || ((speed > 0 || cmd) && Math.abs(((heading - ls.heading + 540) % 360) - 180) >= 2);   // the controller can also turn the ball on the spot
-  if (!changed || sphero.writesInFlight > 1) return;
-  sendDrive(speed, heading);
-  macroCapture(speed, heading); padMacroCapture(speed, heading);
-  if (speed === 0 && ls.speed > 0) setTimeout(() => { if (state.lastSent.speed === 0 && !state.mode) sphero.drive(0, state.lastHeading); }, 150);
-  state.lastSent = { speed, heading }; state.lastHeading = heading; state.lastDriveAt = performance.now();
+  if (!changed || T.sphero.writesInFlight > 1) return;
+  robotSend(T, speed, heading);
+  if (T.primary) { macroCapture(speed, heading); padMacroCapture(speed, heading); }   // macros replay on robot A
+  if (speed === 0 && ls.speed > 0) setTimeout(() => { if (TS.lastSent.speed === 0 && !(T.primary && state.mode) && T.sphero.connected) T.sphero.drive(0, TS.lastHeading); }, 150);
+  TS.lastSent = { speed, heading }; TS.lastHeading = heading; if (T.primary) state.lastDriveAt = performance.now();
 }
 setInterval(driveTick, 60);
 async function stopDrive() {
   state.joy.active = false; state.joy.x = state.joy.y = 0; state.keys.clear();
   ctl.turbo.until = 0; ctl.trick.spin = null; state.padCmd = null;
   if (state.mode) stopAuto('stopped');
-  if (!sphero.connected) return;
   if (ctl.tank.active) padTankOff();
+  stopExtraRobots();                                        // B47: STOP stops every robot
+  if (!sphero.connected) return;
   sphero.drive(0, state.lastHeading); state.lastSent = { speed: 0, heading: state.lastHeading }; state.lastReq = { speed: 0, heading: state.lastHeading };
   macroCapture(0, state.lastHeading); padMacroCapture(0, state.lastHeading);
 }
@@ -4296,6 +4491,7 @@ window.spheroAgent = {
       'calibrate() - measure the start-up boost for this surface · getBoost()',
       'camera() - webcam tracking status, camera position and drift · calibrateCamera(sizeCm) · driveToPixel(x, y) · autoAim() · fences() (camera must be turned on by the user)',
       'DRIVING BY SIGHT (camera on + calibrated): look(seconds=60, floorZoom=false) opens a full-window annotated camera view and returns the ball, coloured objects and fences in map cm; take a screenshot to see it. lookClose() · objects() · goTo(x, y, speed) in map cm · goToObject(id, stopShortCm=auto, speed) · route([[x,y],...], speed)',
+      'robots() - every connected robot: id (a, b), name, colour, battery, position, which one the manual controls drive. Other calls act on robot A for now',
       'controller() - the Xbox controller: connected, mode (arcade/racing/tank), turbo %, macros, trick score, camera director, curling aim',
       'stop() - stop everything (always allowed)',
       'Needs the user to have connected the robot and ticked "Allow Claude to control".',
@@ -4399,6 +4595,12 @@ window.spheroAgent = {
     needAgent(); const n = curlNames(); if (n[cg.curl.turn] !== 'Claude') throw new Error(`It's ${n[cg.curl.turn] === 'You' ? 'the user' : n[cg.curl.turn]}'s turn, not Claude's.`);
     agent.busy = true; renderAgent(); log('INFO', `Claude (curling): throw at ${Math.round(num(heading))}°, power ${Math.round(num(power, 100))}`);
     try { return await curlThrow(cg.curl.turn, num(heading), num(power, 100)); } finally { agent.busy = false; renderAgent(); }
+  },
+  async robots() {
+    return robots.map(r => { const m = robotMeta(r), s = r.st.lastSample; return { id: r.id, label: m.label, colour: m.colour, device: r.sphero.device ? r.sphero.device.name : null,
+      connected: r.sphero.connected, primary: r.primary, driving: driveTarget() === r,
+      batteryPercent: r.st.voltage ? Math.round(clamp((r.st.voltage - 3.5) / 0.7, 0, 1) * 100) : null,
+      position: 'posX' in s ? { x: round1(s.posX), y: round1(s.posY) } : null }; });
   },
   async controller() {
     const m = ctl.macro;
