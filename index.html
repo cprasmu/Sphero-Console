@@ -27,6 +27,10 @@
   .pill.bad { color: var(--bad); border-color: #5c2e2e; }
   #cgRaceRow[hidden], #cgFollowRow[hidden], #cgCurlRow[hidden], #padRow[hidden] { display: none; }
   .padbox { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0 8px; }
+  .bcBoard { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .bcPlayer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; }
+  .bcHearts { font-size: 18px; letter-spacing: 2px; }
+  .bcHits { margin: 4px 0 8px 18px; padding: 0; font-size: 13px; }
   .ctlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 4px; border-bottom: 1px solid var(--line); }
   .ctlrow .ctlName { flex: 1; min-width: 140px; }
   .ctlrow select { max-width: 220px; }
@@ -294,6 +298,7 @@
           <button class="tab" data-tab="game">Tilt game</button>
           <button class="tab" data-tab="script">Script</button>
           <button class="tab" data-tab="camgames">Camera games</button>
+          <button class="tab" data-tab="bumper">Bumper cars</button>
         </span>
       </h2>
 
@@ -348,6 +353,20 @@
           <span class="muted">Sensitivity</span><input id="gameSens" type="range" min="1" max="10" value="5" style="max-width:120px">
         </div>
         <p class="hint">Pick up the Mini and use it as a controller. Tilt it to roll the marble, grab the gold coins and dodge the red mines. You get 60 seconds. Stabilisation turns off during the game so the motors don't fight your hand. If no robot is connected, the arrow keys work for practice.</p>
+      </div>
+
+      <!-- B14 Bumper cars (two robots, no camera) -->
+      <div class="tabpane" data-pane="bumper" hidden>
+        <div id="bcBoard" class="bcBoard"></div>
+        <div class="row">
+          <button id="bcStart" class="primary">Start bumper cars</button>
+          <span class="muted">Lives</span><select id="bcLives"><option>1</option><option>2</option><option selected>3</option><option>5</option></select>
+          <span class="muted" title="The faster ball must be going at least this fast for a bump to count">Hard hit</span><input id="bcHard" type="range" min="5" max="60" value="15" style="max-width:110px"><span class="val" id="bcHardV">15 cm/s</span>
+          <button id="bcControls" class="small" title="For one controller: the keys and on-screen pad drive the first robot, the controller drives the second">Keys → 1st robot, controller → 2nd</button>
+        </div>
+        <p id="bcStatus" class="hint" style="margin:4px 0"></p>
+        <ol id="bcHits" class="bcHits"></ol>
+        <p class="hint">Two robots ram each other. Each ball's light shows its lives: bright for full lives, dimmer as they go, blinking on the last one. The faster ball wins a bump and the slower one loses a life; at about the same speed it's head-on and both do. A hit only counts when both balls feel it, so walls don't count. After a hit the ball that was hit blinks white, and nobody can be hit for 1.5 s. Last ball with lives wins. Drive with the keys, the on-screen pad or a controller (the Controllers card says which drives which). STOP stops the balls; the Stop game button ends the game.</p>
       </div>
 
       <!-- Camera games -->
@@ -1272,7 +1291,7 @@ function makeExtraRobot() {
     const p = e.detail;
     if (p.did === DEV.SENSOR && p.cid === 0x02) extraSensorPacket(r, p.data);
     else if (p.did === DEV.SENSOR && p.cid === 0x12) {
-      r.st.collisions++; padRumble('bump', r); flashRobotRow(r);
+      r.st.collisions++; padRumble('bump', r); flashRobotRow(r); bumperCollision(r, p.data);
       if (viewR() === r) { $('#colCount').textContent = r.st.collisions; const card = $('#colCount').closest('.card'); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
     }
   });
@@ -1566,8 +1585,9 @@ function onCollision(d) {
   if (d.length >= 16) txt = `accel x=${i16(d, 0)} y=${i16(d, 2)} z=${i16(d, 4)}  axis=${d[6]}  power x=${i16(d, 7)} y=${i16(d, 9)}  speed=${d[11]}  t=${u32(d, 12)}`;
   if (viewR().primary) { $('#colLast').textContent = txt; const card = $('#colCount').closest('.card'); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
   log('ASYNC', 'collision ' + txt);
-  if ($('#ledCollision').checked) ledFlash([255, 0, 0], 350);
+  if ($('#ledCollision').checked && !bumper.running) ledFlash([255, 0, 0], 350);
   padRumble('bump');
+  bumperCollision(robots[0], d);
   mapOnCollision();
   for (const fn of script.collisionHandlers) {
     try { const r = fn({ raw: d }); if (r && r.catch) r.catch(e => scriptLog('✗ in onCollision: ' + e.message, 'err')); }
@@ -1799,7 +1819,7 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU:
 const PAD_MODES = ['arcade', 'racing', 'tank'], PAD_MODE_NAMES = { arcade: 'Arcade', racing: 'Racing', tank: 'Tank' };
 const PAD_DEAD = 0.15, PAD_TURN_RATE = 150 /* °/s */, TURBO_COST = 0.34, TURBO_REFILL = 0.1 /* per s */, TURBO_MS = 700;
 const PAD_COLOURS = ['#ff0000', '#ff8000', '#ffff00', '#00ff00', '#00ffff', '#0040ff', '#ff00ff', '#ffffff'];
-const PAD_CONFIRM = { path: '#btnPathGo', macro: '#btnMacroPlay', game: '#btnGame', camgames: '#cgStart', script: '#btnScriptRun' };
+const PAD_CONFIRM = { path: '#btnPathGo', macro: '#btnMacroPlay', game: '#btnGame', camgames: '#cgStart', script: '#btnScriptRun', bumper: '#bcStart' };
 /* B48 input layer: every input is a "source" bound to a robot. Sources: keys, the on-screen pad (touch), phone tilt,
    and each controller (gp0, gp1… by gamepad.index). A binding is 'auto' (follows "Drive this" / Tab), a robot id
    ('a', 'b'), or 'off'. Choices made in the Controllers card are saved; the automatic two-controller pairing isn't. */
@@ -1987,6 +2007,7 @@ function padConfirm() {
   if (pane && pane.dataset.pane === 'camgames' && cg.running && !(cg.game === 'curl' && cg.curl.phase === 'over')) {
     padToast(cg.game === 'curl' ? 'Wait for your turn: then the right stick aims and A throws' : 'The game is running: B stops the ball, the Stop button ends the game'); return;
   }
+  if (pane && pane.dataset.pane === 'bumper' && bumper.running) { padToast('Bumper cars is on: B stops the balls, the Stop game button ends the game'); return; }
   if (b && !b.disabled) { b.click(); padToast(`A: ${b.textContent.trim()}`); }
 }
 function padNextColour(pc) {
@@ -2459,6 +2480,143 @@ async function setForwardA() {
   state.aiming = false; applyBackLED();
 }
 /* ---------- LED reactions ---------- */
+/* ---------- B14 bumper cars: two robots ram each other; each ball's light shows its lives ----------
+   A hit counts when both balls report a collision within PAIR_MS of each other (so walls don't count).
+   The faster ball (measured speed just before the bump) wins it and the slower one loses a life; at about
+   the same speed it's head-on and both do. After a hit nobody can be hit for SAFE_MS. */
+const BC = { PAIR_MS: 260, SAFE_MS: 1500, HEADON: 0.2 };
+const bumper = { running: false, liveAt: 0, safeUntil: 0, players: [], lives: {}, wins: {}, pending: [], hits: [], hist: {}, flash: {}, sent: {}, winner: null, endAt: 0 };
+const bcLabel = r => robotMeta(r).label;
+const bcLive = r => r.primary ? sphero.connected : r.sphero.connected;
+/* each robot's recent measured speed (cm/s), so a hit can be judged on how fast each ball was going just before it */
+setInterval(() => {
+  const now = performance.now();
+  for (const r of robots) {
+    const s = r.st.lastSample, h = bumper.hist[r.id] || (bumper.hist[r.id] = []);
+    if (s.t && Date.now() - s.t < 400 && 'velX' in s) h.push([now, Math.hypot(s.velX, s.velY)]);
+    while (h.length && now - h[0][0] > 900) h.shift();
+  }
+}, 50);
+function bcSpeed(r, at) {
+  const h = (bumper.hist[r.id] || []).filter(([t]) => t <= at - 30 && t >= at - 600).map(([, v]) => v);
+  return h.length ? Math.max(...h) : r.st.lastSent.speed * 0.8;   // no velocity in its sensor stream: judge by the speed it was told (about 0.8 cm/s per unit)
+}
+/* called by both robots' collision handlers */
+function bumperCollision(r, d) {
+  if (!bumper.running || !bumper.players.includes(r)) return;
+  const now = performance.now();
+  if (now < bumper.liveAt) return;
+  bumper.pending = bumper.pending.filter(p => now - p.t < BC.PAIR_MS && p.r !== r);
+  const other = bumper.pending.find(p => p.r !== r);
+  if (!other) { bumper.pending.push({ r, t: now, d }); return; }
+  bumper.pending = [];
+  bumperHit(Math.min(now, other.t));
+}
+function bumperHit(at) {
+  const now = performance.now(), [A, B] = bumper.players;
+  if (now < bumper.safeUntil) return;
+  const sA = bcSpeed(A, at), sB = bcSpeed(B, at), hard = +$('#bcHard').value, fast = Math.max(sA, sB);
+  const speeds = `${Math.round(sA)} vs ${Math.round(sB)} cm/s`;
+  if (fast < hard) { bcAddHit(`Just a nudge (${speeds})`); return; }
+  let losers, text;
+  if (Math.abs(sA - sB) <= Math.max(8, fast * BC.HEADON)) { losers = [A, B]; text = `Head-on! Both lose a life (${speeds})`; }
+  else {
+    const att = sA > sB ? A : B, vic = att === A ? B : A; losers = [vic];
+    text = `${bcLabel(att)} rammed ${bcLabel(vic)} (${Math.round(Math.max(sA, sB))} vs ${Math.round(Math.min(sA, sB))} cm/s)`;
+    bumper.flash[att.id] = { until: now + 500, kind: 'win' }; padRumble('trick', att);
+  }
+  bumper.safeUntil = now + BC.SAFE_MS;
+  for (const v of losers) { bumper.lives[v.id] = Math.max(0, bumper.lives[v.id] - 1); bumper.flash[v.id] = { until: now + BC.SAFE_MS, kind: 'hit' }; }
+  beep(losers.length > 1 ? 330 : 520, 140, 'square');
+  bcAddHit(text + ' · ' + bumper.players.map(r => `${bcLabel(r)} ${'❤'.repeat(bumper.lives[r.id]) || '✖'}`).join(' · '));
+  const out = bumper.players.filter(r => bumper.lives[r.id] === 0);
+  if (out.length) bumperEnd(out.length > 1 ? null : bumper.players.find(r => !out.includes(r)), out.length > 1 ? 'Both out on the same hit: a draw!' : null);
+  bumperUI();
+}
+function bcAddHit(text) { bumper.hits.unshift({ at: new Date().toLocaleTimeString(), text }); bumper.hits.length = Math.min(bumper.hits.length, 8); log('INFO', 'bumper cars: ' + text); bumperUI(); }
+/* the colour a player's light should show now (null = leave it alone) */
+function bumperLed(r, now) {
+  if (!bumper.players.includes(r)) return null;
+  const base = hexToRgb(robotColour(r)), f = bumper.flash[r.id];
+  if (bumper.winner !== undefined && !bumper.running && now < bumper.endAt) {   // the end: the winner flashes rainbow, a loser goes dim red
+    if (bumper.winner === r) return hsl((now / 4) % 360);
+    return Math.floor(now / 300) % 2 ? [60, 0, 0] : [0, 0, 0];
+  }
+  if (!bumper.running) return null;
+  if (now < bumper.liveAt) { const k = Math.floor((bumper.liveAt - now) / 1000); return k % 2 ? base : base.map(v => v >> 3); }   // countdown
+  if (f && now < f.until) {
+    if (f.kind === 'win') return base.map(v => Math.min(255, v + 90));
+    return Math.floor(now / 120) % 2 ? [255, 255, 255] : [0, 0, 0];   // just hit: blinking white while it can't be hit again
+  }
+  const lives = bumper.lives[r.id], max = bumper.maxLives || 3, k = lives <= 1 ? (Math.floor(now / 400) % 2 ? 0.25 : 0.08) : 0.25 + 0.75 * (lives - 1) / Math.max(1, max - 1);
+  return base.map(v => Math.round(v * k));
+}
+/* extra robots don't have robot A's LED loop: send their game colour here */
+setInterval(() => {
+  const now = performance.now();
+  for (const r of bumper.players) if (!r.primary && r.sphero.connected) {
+    const c = bumperLed(r, now); if (!c) continue;
+    const key = c.join(','); if (key === bumper.sent[r.id] || r.sphero.writesInFlight > 1) continue;
+    bumper.sent[r.id] = key; r.sphero.setMainLED(...c).catch(() => {});
+  }
+  if (bumper.running && bumper.players.some(r => !bcLive(r))) bumperEnd(null, `${bcLabel(bumper.players.find(r => !bcLive(r)))} disconnected: game over`);
+  if (!bumper.running && bumper.endAt && now > bumper.endAt) bumperRestoreLeds();
+}, 100);
+function bumperRestoreLeds() {
+  bumper.endAt = 0; bumper.sent = {};
+  for (const r of bumper.players) { if (r.primary) ledTick(true); else if (r.sphero.connected) r.sphero.setMainLED(...hexToRgb(robotColour(r))).catch(() => {}); }
+}
+async function bumperStart() {
+  const players = robots.filter(bcLive);
+  if (players.length < 2) { $('#bcStatus').textContent = 'Connect two robots first (Connect, then Connect another).'; return; }
+  if (state.mode) stopAuto('stopped: bumper cars');
+  bumper.players = players.slice(0, 2); bumper.maxLives = +$('#bcLives').value;
+  for (const r of bumper.players) { bumper.lives[r.id] = bumper.maxLives; bumper.wins[r.id] = bumper.wins[r.id] || 0; }
+  bumper.hits = []; bumper.pending = []; bumper.flash = {}; bumper.sent = {}; bumper.winner = undefined; bumper.endAt = 0;
+  bumper.running = true; bumper.liveAt = performance.now() + 3000; bumper.safeUntil = 0;
+  try { if (!state.collisionOn) { await sphero.configureCollision(+$('#colSens').value); state.collisionOn = true; $('#btnCollision').textContent = 'Disable'; } } catch (e) { log('ERR', e.message); }
+  for (const r of bumper.players) if (!r.primary) { try { await r.sphero.configureCollision(+$('#colSens').value); } catch {} }
+  [0, 1000, 2000].forEach(t => setTimeout(() => bumper.running && beep(440, 120), t)); setTimeout(() => bumper.running && beep(880, 250), 3000);
+  log('INFO', `bumper cars: ${bumper.players.map(bcLabel).join(' vs ')}, ${bumper.maxLives} lives each. 3, 2, 1…`);
+  bumperUI();
+}
+function bumperEnd(winner, why) {
+  if (!bumper.running) return;
+  bumper.running = false; bumper.winner = winner || null; bumper.endAt = performance.now() + 3500;
+  if (winner) { bumper.wins[winner.id]++; padRumble('best', winner); for (const r of bumper.players) if (r !== winner) padRumble('battery', r); beep(660, 120); setTimeout(() => beep(990, 300), 140); }
+  bcAddHit(why || (winner ? `🏆 ${bcLabel(winner)} wins!` : 'Game stopped'));
+  bumperUI();
+}
+function bumperUI() {
+  const box = $('#bcBoard'); if (!box) return;
+  const live = robots.filter(bcLive), ps = bumper.players.length ? bumper.players : live;
+  box.innerHTML = ps.map(r => {
+    const lives = bumper.running || bumper.endAt ? bumper.lives[r.id] : +$('#bcLives').value, max = bumper.running || bumper.endAt ? bumper.maxLives : +$('#bcLives').value;
+    const by = inputsFor(r);
+    return `<div class="bcPlayer"><span class="ctlDot" style="background:${robotColour(r)}"></span><b>${bcLabel(r)}</b>
+      <span class="bcHearts">${('<span style="color:' + robotColour(r) + '">❤</span>').repeat(lives)}${'<span class="muted">♡</span>'.repeat(Math.max(0, max - lives))}</span>
+      <span class="muted">${bumper.wins[r.id] ? `${bumper.wins[r.id]} win${bumper.wins[r.id] > 1 ? 's' : ''} · ` : ''}${by.length ? 'driven by ' + by.join(', ') : '<span style="color:var(--warn)">nothing drives it: see the Controllers card</span>'}</span></div>`;
+  }).join('') || '<p class="muted">Connect two robots to play.</p>';
+  $('#bcStart').textContent = bumper.running ? 'Stop game' : 'Start bumper cars';
+  $('#bcStart').disabled = !bumper.running && live.length < 2;
+  const st = $('#bcStatus');
+  if (bumper.running) st.textContent = performance.now() < bumper.liveAt ? 'Get ready… hits count after the countdown.' : 'Go! Ram the other ball. The faster ball wins the bump.';
+  else if (live.length < 2) st.textContent = 'Connect two robots first (Connect, then Connect another).';
+  else if (!bumper.endAt && !bumper.hits.length) st.textContent = '';
+  $('#bcHits').innerHTML = bumper.hits.map(h => `<li><span class="muted">${h.at}</span> ${h.text}</li>`).join('');
+}
+$('#bcStart').onclick = () => bumper.running ? bumperEnd(null, 'Game stopped') : bumperStart();
+$('#bcHard').oninput = e => { $('#bcHardV').textContent = e.target.value + ' cm/s'; };
+$('#bcLives').onchange = () => bumperUI();
+$('#bcControls').onclick = () => {   // one controller: it drives the second robot, the keys drive the first
+  const live = robots.filter(bcLive), pc = firstPad();
+  if (live.length < 2) { $('#bcStatus').textContent = 'Connect two robots first.'; return; }
+  setBind('keys', live[0].id); setBind('touch', live[0].id);
+  if (pc) setBind(pc.src, live[1].id); else $('#bcStatus').textContent = `No controller yet: the keys drive ${bcLabel(live[0])}. Press any button on a controller, then try again, or pick inputs in the Controllers card.`;
+  bumperUI();
+};
+setInterval(() => { if ($('[data-pane="bumper"]') && $('[data-pane="bumper"]').offsetParent || bumper.running) bumperUI(); }, 500);
+
 const led = { last: null, lastSendAt: 0, flashUntil: 0, flashRGB: [255, 0, 0] };
 const hexToRgb = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const rgbToHex = rgb => '#' + rgb.map(v => h2(clamp(Math.round(v), 0, 255))).join('');
@@ -2470,6 +2628,7 @@ function hsl(hDeg, s = 1, l = 0.5) {
 function ledFlash(rgb, ms = 250) { led.flashUntil = performance.now() + ms; led.flashRGB = rgb; ledTick(true); }
 function ledDesired(now) {
   if (typeof cam !== 'undefined' && cam.on && cam.tracking && cam.lockLed) return cam.ledRGB; // camera needs a steady colour
+  { const c = bumperLed(robots[0], now); if (c) return c; }                                       // B14: lives and hits during bumper cars
   if (now < led.flashUntil) return led.flashRGB;
   if ($('#ledBattery').checked && state.voltage && state.voltage < 3.6) {
     const k = 0.15 + 0.85 * (Math.sin(now / 280) + 1) / 2; return [255 * k, 110 * k, 0].map(Math.round);
@@ -4901,6 +5060,7 @@ window.spheroAgent = {
       'robots() - every connected robot: id (a, b), name, colour, battery, position, which one the manual controls drive, whether Claude is driving it',
       'controller() - the Xbox controllers: the first one\'s mode (arcade/racing/tank), turbo %, macros, trick score, camera director, curling aim; controllers: each one and the robot it drives; inputs: what the keys, on-screen pad and tilt drive',
       'bindInput(source, robot) - choose what an input drives: source keys, touch, tilt or gp0, gp1…; robot auto (follows Drive this), off, or a robot id (a, b)',
+      'bumperCars() - the bumper cars game (two robots): running, each player\'s lives and wins, the last hits',
       'stop(robot) - stop everything, or just that robot (always allowed)',
       'Needs the user to have connected the robot and ticked "Allow Claude to control".',
     ].join('\n');
@@ -5062,6 +5222,10 @@ window.spheroAgent = {
     if (!['keys', 'touch', 'tilt'].includes(src) && !/^gp\d+$/.test(src)) throw new Error('source must be keys, touch, tilt or gp0, gp1… (see controller().controllers)');
     if (b !== 'auto' && b !== 'off' && !robotById(b)) throw new Error('robot must be auto, off or a robot id (a, b)');
     setBind(src, b); return { source: src, drives: srcRobot(src) ? srcRobot(src).id : null };
+  },
+  async bumperCars() {
+    return { running: bumper.running, countdown: bumper.running && performance.now() < bumper.liveAt, players: bumper.players.map(r => ({ id: r.id, label: bcLabel(r), lives: bumper.lives[r.id], wins: bumper.wins[r.id] || 0 })),
+      winner: bumper.winner ? bumper.winner.id : null, hits: bumper.hits.map(h => h.text) };
   },
   async stop(robot) {
     if (robot === undefined || robot === null || robot === '') { stopDrive(); return 'stopped'; }
