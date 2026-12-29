@@ -22,3 +22,5 @@ jobs:
         run: python tests/smoke_test.py
       - name: Xbox controller test (simulated controller)
         run: python tests/gamepad_test.py
+      - name: Xbox controller + camera test
+        run: python tests/gamepad_camera_test.py

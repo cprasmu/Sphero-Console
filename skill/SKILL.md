@@ -119,6 +119,7 @@ Useful first checks:
 ### Playing curling against the person
 
 - **Setup:** Camera games → Curling. The person (or Claude, by setting `cg.curl.target` from a clicked point) sets the target post-it. Start uses the ball's spot as the start line and runs a quick direction check.
+- **The person's turn:** they can drag from the ball on screen, or use an Xbox controller (right stick aims, hold A to charge, let go to throw).
 - **Taking a turn:** `curling()` returns the phase, whose turn it is, the score, the target, the start, `bearingToTarget`, `distanceToTargetCm`, the stones and the full throw `history` (heading, power, travelledCm, wentDeg). On Claude's turn, call `curlThrow(headingDeg, power 50–230)`: one push of 1.3 s at that speed, then the ball stops on its own.
 - **Judging power:** use the history to learn power against distance on that floor. On thick carpet, power 205 travelled about 96 cm. The person's drag sets power as 50 + 1.6 × drag length in cm, so dragging from the ball up to the target gives about the right strength.
 

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased: Xbox controller (backlog B01-B09)
+## Unreleased: Xbox controller (backlog B01-B11)
+- **Camera director (B10):** click the left stick, then the right stick pans and the D-pad ▲▼ zooms every camera view (the Camera panel, Camera games and What Claude sees). Clicking the right stick resets the view. A 🎥 badge shows the zoom.
+- **Curling with the controller (B11):** on your turn the right stick aims (LB for fine aim). Hold A to charge: the power sweeps up and back down while the rumble builds. Let go to throw. A no longer stops a running camera game.
 - Proper Xbox controller support, with a Controller box in the Drive panel and a help overlay (Menu button).
 - **Driving modes:** Arcade (point the way), Racing (RT throttle, LT brake and reverse, stick steers) and Tank (one stick per motor). The View button switches between them.
 - **Buttons:**

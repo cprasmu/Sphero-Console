@@ -13,6 +13,7 @@ pip install playwright
 python3 -m playwright install chromium
 python3 tests/smoke_test.py                  # run the checks (exit code 0 = all passed)
 python3 tests/gamepad_test.py                # the Xbox controller features (B01-B09)
+python3 tests/gamepad_camera_test.py         # controller + camera: camera director and curling throws (B10-B11)
 python3 tests/smoke_test.py --headed         # watch it in a browser window
 python3 tests/smoke_test.py --screenshots    # also refresh docs/images
 python3 tests/smoke_test.py --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

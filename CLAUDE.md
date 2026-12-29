@@ -65,7 +65,9 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
      - `padRumble(kind)` plays short `dual-rumble` effects. The hooks are collision, fences, coins, laps and best laps, off-track, and low battery.
      - Macros are two slots (`ctl.macro.slots.L/R`, stored as `pad.macros`) captured in `driveTick` and `stopDrive`.
      - The Controllers UI is in the Drive card (`#padName`, `#padRow`, `#padStatus`). The help overlay is `#padHelp`.
-     - `spheroAgent.controller()` reports its state.
+     - **Camera director (B10):** `director` (`on`, `zoom`, `px`/`py` pan in video pixels). `directorApply(view, w, h, vw, vh)` is applied after each camera view's own fit/zoom in `camDraw` (stored as `cam.view`, also used by `camViewToVideo`), `cgDraw` (`cg.view`) and `sightTick` (`sight.view`). While it's on, the right stick pans, D-pad ▲▼ zooms and R3 resets, instead of aim, speed and set forward. It's not available in Tank mode.
+     - **Curling (B11):** `padCurlTurn()` is true on a human's turn. Then `cg.curl.padAim = { heading, power, chargeAt }`: the right stick turns the aim, holding A sweeps the power 50 → 230 → 50 every 1.6 s (with `padRumbleLevel(f)`), and releasing A calls `curlThrow`. `curlDraw` draws the aim arrow. `padConfirm` never stops a running camera game.
+     - `spheroAgent.controller()` reports its state, including `director` and `curlingAim`.
 3. **Shared helpers for automatic modes:** `autoDrive`, `abortableDelay`.
 4. **Autopilot:** `runPath()`, a pure-pursuit controller.
    - Look-ahead 14 cm; `doneCm` (default 7).
@@ -105,6 +107,7 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
 python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
+python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
 ```
 
 How the simulator works:

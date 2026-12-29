@@ -33,8 +33,8 @@ The ideas in [IDEAS-TWO-ROBOTS.md](IDEAS-TWO-ROBOTS.md) and [IDEAS-XBOX-CONTROLL
 | B07 | Turbo meter | Boosts drain a meter that refills slowly; shown on screen and by LED brightness | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
 | B08 | Macro pad | Record a move, save it to a D-pad direction, tap to replay | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
 | B09 | Drift tricks | A quick LT tap while turning starts a spin; a "trick mode" scores them | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
-| B10 | Camera director | Right stick pans and zooms the camera view; click resets | S | 🎮 📷 | — | To do |
-| B11 | Curling: charge and throw | Hold A to charge (rumble builds), let go to throw; aim with the right stick | S | 🎮 📷 | — | To do |
+| B10 | Camera director | Right stick pans and zooms the camera view; click resets | S | 🎮 📷 | — | In review (branch `feature/xbox-controller-B10-B11`) |
+| B11 | Curling: charge and throw | Hold A to charge (rumble builds), let go to throw; aim with the right stick | S | 🎮 📷 | — | In review (branch `feature/xbox-controller-B10-B11`) |
 | B12 | Learn my moves | Name a recorded macro so Claude can use it ("do the wiggle") | S | 🤖 | B08 | To do |
 | B13 | Claude API: robot parameter | Every `spheroAgent` call takes an optional robot; `look()` reports both balls | S | ⚪⚪ 🤖 | B47 | To do |
 | B14 | Bumper cars | Lives on each ball's LED; a hard hit takes a life; collision data shows who hit whom | S | ⚪⚪ | B47 | To do |

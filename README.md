@@ -8,7 +8,7 @@
 
 ## What it does
 
-- **Drive:** an on-screen pad, W A S D keys, an **Xbox controller** (Arcade, Racing and Tank modes, turbo, precision, macros, drift tricks, rumble), or by tilting a phone. Aim the robot, set the LED colours, and make the light react to bumps and low battery.
+- **Drive:** an on-screen pad, W A S D keys, an **Xbox controller** (Arcade, Racing and Tank modes, turbo, precision, macros, drift tricks, rumble, camera director, curling throws), or by tilting a phone. Aim the robot, set the LED colours, and make the light react to bumps and low battery.
 - **Diagnose:** battery voltage and charge, firmware and device details, link health, live sensor charts (attitude, accelerometer, gyroscope, battery), a 3D orientation view, CSV recording and a raw packet console.
 - **Play:**
   - **Autopilot** follows a route you draw, or a shape, using the robot's own position sensor.
@@ -60,6 +60,8 @@ Nothing happens until you tick **Allow Claude to control**. **STOP**, the Space 
 | **D-pad** | ▲▼ max speed; ◀▶ play a macro. Hold View and press ◀ or ▶ to record one. |
 | **LT quick tap while turning** | Spin! Tick Tricks to score spins and combos. |
 | **View** | Switch mode |
+| **Left-stick click** | 🎥 Camera director: the right stick pans the camera view and the D-pad ▲▼ zooms it; click the right stick to reset |
+| **Curling, your turn** | Right stick aims (hold LB for fine aim), **hold A** to charge (the rumble builds), let go to throw |
 
 The controller rumbles on bumps, at fences, for coins and laps, and when the battery is low. Chrome only reads a controller in the tab that's in front.
 
@@ -124,6 +126,7 @@ pip install playwright
 python3 -m playwright install chromium
 python3 tests/smoke_test.py                # add --headed to watch, --screenshots to refresh docs/images
 python3 tests/gamepad_test.py              # the Xbox controller features
+python3 tests/gamepad_camera_test.py       # controller + camera: camera director, curling throws
 ```
 
 To run the same test on GitHub for every push, move `ci/tests.yml` to `.github/workflows/tests.yml`.

@@ -44,7 +44,7 @@ Every call returns a Promise. `spheroAgent.help()` lists everything in the page 
 | `goToObject(id, stopShortCm, speed)` | Drive up to an object seen by the camera |
 | `route([[x, y], …], speed)` | Follow a path through floor points |
 | `curling()` · `curlThrow(heading, power)` | Curling: the game state, whose turn it is and the throw history; take Claude's throw (power 50–230) |
-| `controller()` | The Xbox controller: connected, mode (arcade, racing, tank), turbo %, macros, trick score |
+| `controller()` | The Xbox controller: connected, mode (arcade, racing, tank), turbo %, macros, trick score, camera director (zoom, pan), curling aim and power |
 | `stop()` | Stop everything (always allowed) |
 
 ### Coordinates
