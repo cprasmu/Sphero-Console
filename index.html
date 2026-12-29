@@ -1004,7 +1004,7 @@ function measuredRolling() {
 state.lastReq = { speed: 0, heading: 0 };
 /* The one place roll commands with speed > 0 go through (manual, autopilot, replay, scripts, explore). */
 /* B41: the ball being held as a controller (see "held ball" further down) */
-const held = { on: false, robot: null, armed: false, calib: null, vec: { x: 0, y: 0 }, lastAt: 0, fallAt: 0, note: '', cfg: Object.assign({ tilt: 25, fx: false, fy: false }, store.get('held.cfg', {})) };
+const held = { on: false, robot: null, armed: false, calib: null, vec: { x: 0, y: 0 }, lastAt: 0, fallAt: 0, note: '', cfg: Object.assign({ tilt: 25, fx: false, fy: false, smooth: 0.6 }, store.get('held.cfg', {})) };
 const isHeld = r => held.on && held.robot === r;
 function sendDrive(speed, heading) {
   if (speed > 0 && isHeld(robots[0])) speed = 0;               // B41: the ball in your hand never drives
@@ -2437,6 +2437,7 @@ function heldRow(dot) {
       <button class="small" id="heldFwd"${held.on ? '' : ' disabled'} title="Hold it level, tail light facing you, then press: that's 'stop', and tilting away is forward">Set forward</button>
       <canvas id="heldLive" width="46" height="46" style="margin-left:16px" title="Live tilt: the dot is where you're steering; inside the small circle = stop"></canvas>
       <span class="muted" style="margin-left:8px">Full speed at</span><input id="heldTilt" type="range" min="10" max="45" value="${c.tilt}" style="max-width:90px"><span class="val" id="heldTiltV">${c.tilt}°</span>
+      <span class="muted" style="margin-left:8px" title="Higher = steadier steering but a little slower to react">Smoothing</span><input id="heldSmooth" type="range" min="0" max="0.9" step="0.1" value="${c.smooth}" style="max-width:70px"><span class="val" id="heldSmoothV">${Math.round(c.smooth * 10)}</span>
       <label class="chk"><input type="checkbox" id="heldFlipX"${c.fx ? ' checked' : ''}> Flip ↔</label><label class="chk"><input type="checkbox" id="heldFlipY"${c.fy ? ' checked' : ''}> Flip ↕</label>
       <span class="hint" id="heldNote" style="flex-basis:100%;margin:2px 0 0 18px">${held.on ? held.note : (live.length < 2 ? 'Needs two robots: you hold one and it drives the other.' : 'Pick the ball you\'ll hold. Its motors turn off and its tail light comes on: hold it with the tail light facing you.')}</span></div>`;
 }
@@ -2446,6 +2447,7 @@ function heldWire() {
   $('#heldFwd').onclick = () => heldSetForward();
   const save = () => store.set('held.cfg', held.cfg);
   $('#heldTilt').oninput = e => { held.cfg.tilt = +e.target.value; $('#heldTiltV').textContent = held.cfg.tilt + '°'; save(); };
+  $('#heldSmooth').oninput = e => { held.cfg.smooth = +e.target.value; $('#heldSmoothV').textContent = Math.round(held.cfg.smooth * 10); save(); };
   $('#heldFlipX').onchange = e => { held.cfg.fx = e.target.checked; save(); };
   $('#heldFlipY').onchange = e => { held.cfg.fy = e.target.checked; save(); };
 }
@@ -2748,7 +2750,7 @@ function heldSetForward() {
   if (!held.on) return;
   const s = held.robot.st.lastSample;
   if (!(s.t && Date.now() - s.t < HELD.STALE_MS && 'pitch' in s)) { heldNote('No tilt readings from the held ball yet: try again in a moment.'); return; }
-  held.calib = { p: s.pitch, r: s.roll }; held.armed = true; held.fallAt = 0; held.vec = { x: 0, y: 0 };
+  held.calib = { p: s.pitch, r: s.roll }; held.armed = true; held.fallAt = 0; held.vec = { x: 0, y: 0 }; held.raw = null;
   const runner = heldRunner();
   heldNote(runner ? `Tilt ${robotMeta(held.robot).label} to drive ${robotMeta(runner).label}. Level = stop.` : `Nothing to drive: connect the other robot, or pick one under Drives.`);
   beep(880, 80);
@@ -2776,6 +2778,9 @@ function heldSample(r, s) {
   const full = held.cfg.tilt, fx = held.cfg.fx ? -1 : 1, fy = held.cfg.fy ? -1 : 1;
   // held with its tail light toward you: roll right = right; pitch down = tilting the far side away from you = forward (checked on a real Mini)
   let x = clamp((s.roll - held.calib.r) / full, -1, 1) * fx, y = clamp((s.pitch - held.calib.p) / full, -1, 1) * fy;
+  // smoothing: a hand wobbles, and near level a small wobble swings the direction a lot (felt as twitchy left-right)
+  const a = 1 - clamp(held.cfg.smooth, 0, 0.9), raw = held.raw || { x: 0, y: 0 };
+  x = raw.x + a * (x - raw.x); y = raw.y + a * (y - raw.y); held.raw = { x, y };
   const m = Math.hypot(x, y);
   if (m < HELD.DEAD) x = y = 0; else { const k = Math.min(1, (m - HELD.DEAD) / (1 - HELD.DEAD)) / m; x *= k; y *= k; }
   held.vec = { x, y };
@@ -5409,7 +5414,7 @@ window.spheroAgent = {
     const run = held.on ? srcRobot('held') : null, s = held.on ? held.robot.st.lastSample : {};
     return { on: held.on, holding: held.on ? held.robot.id : null, drives: run ? run.id : null, armed: held.armed, note: held.note,
       steer: { x: round1(held.vec.x), y: round1(held.vec.y) }, tilt: held.on && held.calib && 'pitch' in s ? { forwardDeg: round1(held.calib.p - s.pitch), rightDeg: round1(s.roll - held.calib.r) } : null,
-      fullSpeedAtDeg: held.cfg.tilt };
+      fullSpeedAtDeg: held.cfg.tilt, smoothing: held.cfg.smooth };
   },
   async bumperCars() {
     return { running: bumper.running, countdown: bumper.running && performance.now() < bumper.liveAt, players: bumper.players.map(r => ({ id: r.id, label: bcLabel(r), lives: bumper.lives[r.id], wins: bumper.wins[r.id] || 0 })),

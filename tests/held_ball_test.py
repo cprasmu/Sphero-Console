@@ -89,6 +89,19 @@ async def main(args):
               and 80 < right['heading'] < 100 and level['speed'] == 0 and moved(a0[1], a2[1]) < 1 and a2[1]['s'] == 0,
               f"forward {fwd}, right {right}, level {level}")
 
+        # --- smoothing: a quick wobble across level doesn't swing the direction ---
+        await tilt(1, pitch=-20, roll=3)
+        await wait(600)
+        h_before = (await js('state.lastSent'))['heading']
+        await js('__bots[1].roll = -12')          # a quick wobble to the left, for one sample
+        await wait(55)
+        await js('__bots[1].roll = 3')
+        await wait(120)
+        sent = await js('state.lastSent')
+        await tilt(1)
+        await wait(500)
+        check('smoothing: a one-sample wobble barely changes the direction', abs(((sent['heading'] - h_before + 540) % 360) - 180) < 20, f"{h_before}° → {sent['heading']}°")
+
         # --- nothing else can drive the ball in your hand ---
         await js("selectDriveRobot('b')")
         await pg.locator('body').click(position={'x': 5, 'y': 5})
