@@ -161,6 +161,46 @@ async def main(args):
         check('the Xbox controller drives robot B (racing and tank too)', moved(b3[1], b4[1]) > 15 and moved(b3[0], b4[0]) < 1 and tank[1]['raw'] and not tank[0]['raw'] and not tank_off[1]['raw'],
               f"racing moved B {moved(b3[1], b4[1]):.0f} cm, tank raw {tank[1]['raw']}")
 
+        # --- aiming never leaves a robot undrivable ---
+        await js("selectDriveRobot('a'); selectViewRobot('a')")
+        await wait(300)
+        await js("(() => { const i = document.getElementById('aim'); i.value = 45; i.dispatchEvent(new Event('input')); })()")
+        await wait(300)
+        aiming = await js('state.aiming')
+        await js("selectViewRobot('b')")          # the panel moves on without "Set as forward"
+        await wait(300)
+        c0 = await bots()
+        await pg.keyboard.down('KeyW')
+        await wait(700)
+        await pg.keyboard.up('KeyW')
+        await wait(400)
+        c1 = await bots()
+        await js("selectViewRobot('a')")
+        await js("(() => { const i = document.getElementById('aim'); i.value = 90; i.dispatchEvent(new Event('input')); })()")
+        await wait(300)
+        await pg.keyboard.down('KeyW')             # steering straight after aiming
+        await wait(700)
+        await pg.keyboard.up('KeyW')
+        await wait(400)
+        c2 = await bots()
+        check('aiming never blocks driving (moving the panel on, or just steering, ends it)', aiming and moved(c0[0], c1[0]) > 15 and moved(c1[0], c2[0]) > 15 and not await js('state.aiming'),
+              f"moved {moved(c0[0], c1[0]):.0f} cm, then {moved(c1[0], c2[0]):.0f} cm")
+        await js("selectDriveRobot('b')")
+        await wait(200)
+
+        # --- Tab swaps which robot the keys drive, and the panels follow ---
+        await js("selectDriveRobot('a'); selectViewRobot('a')")
+        await pg.locator('body').click(position={'x': 5, 'y': 5})
+        await pg.keyboard.press('Tab')
+        await wait(300)
+        t1 = await js("[driveTarget().id, viewR().id]")
+        await pg.keyboard.press('Tab')
+        await wait(300)
+        t2 = await js("[driveTarget().id, viewR().id]")
+        check('Tab swaps the driven robot (and the details follow)', t1 == ['b', 'b'] and t2 == ['a', 'a'], f"{t1} then {t2}")
+        await js("selectDriveRobot('b')")
+        await wait(200)
+
         # --- STOP stops both ---
         await pg.click('#agentPill')
         await js('spheroAgent.roll(0, 90, 3000); 1')

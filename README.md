@@ -31,6 +31,8 @@ Connect a second Mini with **Connect another** (top right). The **Robots** card 
 - battery and position
 - **Drive this**: the pad, keys, Xbox controller and phone tilt then drive that robot
 - **Show details**: the Power, Device, Sensor stream, 3D orientation, Collision, Link health, **Aim & lights** and **Motor test** panels show and control that robot (each panel's title says which)
+- **Tab** swaps which robot the keys and pad drive (the panels follow if they were showing the robot you drove); **Space** is still STOP for every robot
+- Aiming a robot never locks it: steering it, or moving the panels to the other robot, ends the aiming
 - **Identify**: flashes its lights
 - **Set forward**
 - Disconnect / Reconnect

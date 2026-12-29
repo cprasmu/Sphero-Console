@@ -208,7 +208,7 @@
         <p class="hint" id="padStatus" style="margin:4px 0 0"></p>
       </div>
       <button class="stopbtn danger" id="btnStop">STOP (Space)</button>
-      <p class="hint">Drag the pad, or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, or an Xbox controller (B always stops).</p>
+      <p class="hint">Drag the pad, or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, or an Xbox controller (B always stops). With two robots, <kbd>Tab</kbd> swaps which one you drive.</p>
     </section>
 
     <section class="card" id="orientCard">
@@ -1136,6 +1136,7 @@ let driveRobotId = 'a', viewRobotId = 'a';
 function viewR() { const r = robotById(viewRobotId); return r && (r.primary || r.sphero.connected) ? r : robots[0]; }
 function selectViewRobot(id) {
   const r = robotById(id); if (!r || (!r.primary && !r.sphero.connected)) return;
+  if (viewR() !== r) endAiming(viewR());                    // don't leave a robot stuck aiming when the panel moves on
   viewRobotId = id;
   charts.forEach(c => c.clear());                          // don't mix two robots' readings in one chart
   const st = r.primary ? state : r.st;
@@ -1156,6 +1157,16 @@ function selectDriveRobot(id) {
   if (typeof ctl !== 'undefined') { ctl.racing.heading = null; ctl.aimHeading = null; }
   log('INFO', `the controls now drive ${robotMeta(r).label}${r.primary ? ' (robot A)' : ''}`);
   renderRobots(true); return true;
+}
+/* Tab: drive the other robot (and move the panels along if they were showing the one you drove) */
+function swapDriveRobot() {
+  const live = robots.filter(r => r.primary ? sphero.connected : r.sphero.connected);
+  if (live.length < 2) return false;                        // one robot: let Tab move around the page as usual
+  const cur = driveTarget(), next = live[(live.indexOf(cur) + 1) % live.length];
+  const follow = viewR() === cur;
+  selectDriveRobot(next.id);
+  if (follow) selectViewRobot(next.id);
+  return true;
 }
 /* ---- colours: each robot's colour is its light, and no two robots may look alike ---- */
 const SPARE_COLOURS = ['#00ff00', '#ff8000', '#ff00ff', '#ffff00', '#00ffff', '#00a2ff', '#ff0000', '#8000ff', '#ffffff'];
@@ -1759,6 +1770,7 @@ const KEYMAP = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', 
 window.addEventListener('keydown', e => {
   if (isTyping(e)) return;
   if (e.code === 'Space') { e.preventDefault(); stopDrive(); return; }
+  if (e.code === 'Tab' && !e.altKey && !e.metaKey && !e.ctrlKey && swapDriveRobot()) { e.preventDefault(); return; }   // B47: Tab swaps which robot you drive
   if (KEYMAP[e.code]) { e.preventDefault(); state.keys.add(KEYMAP[e.code]); }
 });
 window.addEventListener('keyup', e => { if (KEYMAP[e.code]) state.keys.delete(KEYMAP[e.code]); });
@@ -2117,11 +2129,15 @@ function currentVector() {
 }
 function driveTick() {
   const T = driveTarget(), TS = T.st;                       // B47: the robot the manual controls drive
-  if (!T.sphero.connected || TS.aiming || ctl.tank.active) return;   // robot A's st is state
+  if (!T.sphero.connected || ctl.tank.active) return;
   const now = performance.now();
   if (now - ctl.polledAt > 250) { state.pad.x = state.pad.y = 0; state.padCmd = null; }   // page hidden: never keep driving on a stale stick
   const cmd = !state.joy.active && state.padCmd && now - state.padCmd.at < 250 ? state.padCmd : null;   // racing / turbo / spin / aim from the controller
   const v = currentVector(), mag = Math.min(1, Math.hypot(v.x, v.y));
+  if (TS.aiming) {                                          // robot A's st is state
+    if (mag < 0.3 && !(cmd && cmd.manual)) return;          // still lining it up with the Aim slider
+    endAiming(T);                                           // steering it ends the aiming (no need to press Set as forward first)
+  }
   if (state.mode && T.primary) {                            // automatic modes run on robot A
     // Any deliberate manual input takes control back from automatic modes (except the game, which uses the ball itself).
     if (state.mode !== 'game' && (mag > 0.3 || (cmd && cmd.manual))) { log('INFO', `${MODE_NAMES[state.mode]} stopped: manual input`); stopAuto('stopped: you took manual control'); }
@@ -2290,6 +2306,13 @@ $('#stab').onchange = async e => {
   const r = viewR(), on = e.target.checked; r.st.stab = on;   // robot A's st is state
   try { if (r.sphero.connected) await r.sphero.setStabilization(on); log('INFO', `${r.primary ? '' : robotMeta(r).label + ': '}stabilisation ${on ? 'on' : 'off'}`); } catch (err) { log('ERR', err.message); }
 };
+/* stop aiming a robot: its tail light goes back to its own setting */
+function endAiming(r) {
+  if (!r.st.aiming) return;
+  r.st.aiming = false; clearTimeout(aimTimer);
+  if (r.primary) applyBackLED(); else if (r.sphero.connected) r.sphero.setBackLED(r.st.backLed || 0);
+  if (viewR() === r) { $('#aim').value = 0; $('#aimV').textContent = '0°'; }
+}
 /* show the picked robot's settings in the Aim & lights panel */
 function syncAimLightsPanel() {
   const r = viewR(), st = r.st;

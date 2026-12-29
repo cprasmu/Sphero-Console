@@ -99,7 +99,8 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
   - **Robot A** (`primary`) *is* the global `sphero` + `state`, so every older feature keeps working unchanged.
   - **Extra robots** (`makeExtraRobot`) have their own `Sphero` instance and a small state (`newRobotState()`: `lastSample`, `lastSent`, `lastReq`, `lastHeading`, `headingOffset`, `voltage`, boost timing).
   - Their sensors are described under "Details panels" below.
-- **Details panels:** `viewR()` is the robot shown in the Power, Device, Sensor stream, 3D, Collision and Link health panels (`viewRobotId`, set with **Show details** / `selectViewRobot`, which clears the charts).
+- **Details panels:** `viewR()` is the robot shown in the Power, Device, Sensor stream, 3D, Collision and Link health panels (`viewRobotId`, set with **Show details** / `selectViewRobot`, which clears the charts and ends aiming on the robot it leaves).
+- **Keys:** Space = `stopDrive()` (every robot); Tab = `swapDriveRobot()` (only with two robots connected, otherwise normal focus). `endAiming(r)` clears `st.aiming`; `driveTick` calls it when you steer an aiming robot.
   - `showSample()` feeds the value table, charts, recording and 3D view. `showPower()` feeds the Power panel.
   - `readInfo()`, `renderStats()` and `drawOrientation()` read `viewR()`. Robot A's map, fusion and autopilot side effects stay in `onSensorPacket()`.
   - Extra robots stream `extraLayout()`: A's selected sensors plus attitude, position and velocity, re-sent by `restreamExtras()` whenever A's streaming changes. They're decoded by `extraSensorPacket()` using `r.st.activeFields`.
@@ -131,7 +132,7 @@ pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
 python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
 python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
-python3 tests/multi_robot_test.py      # 18 checks for two robots in one page (B47), about 1 minute
+python3 tests/multi_robot_test.py      # 20 checks for two robots in one page (B47), about 1 minute
 ```
 
 How the simulator works:
