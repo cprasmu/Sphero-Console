@@ -27,6 +27,15 @@
   .pill.bad { color: var(--bad); border-color: #5c2e2e; }
   #cgRaceRow[hidden], #cgFollowRow[hidden], #cgCurlRow[hidden], #padRow[hidden] { display: none; }
   .padbox { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0 8px; }
+  .bcBoard { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .bcPlayer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; }
+  .bcHearts { font-size: 18px; letter-spacing: 2px; }
+  .bcHits { margin: 4px 0 8px 18px; padding: 0; font-size: 13px; }
+  .ctlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 4px; border-bottom: 1px solid var(--line); }
+  .ctlrow .ctlName { flex: 1; min-width: 140px; }
+  .ctlrow select { max-width: 220px; }
+  .ctlDot { width: 10px; height: 10px; border-radius: 50%; background: transparent; border: 1px solid var(--line); flex: none; }
+  .ctlLive { width: 196px; height: 46px; margin-left: 16px; }
   .robotrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 4px; border-bottom: 1px solid var(--line); border-radius: 6px; }
   .robotrow.driving { background: rgba(76,194,255,.07); }
   .robotrow.flash { animation: flash .6s; }
@@ -139,8 +148,8 @@
     <h2>Xbox controller <span class="right"><button class="small" id="padHelpClose">Close (Esc)</button></span></h2>
     <table class="padmap">
       <tr><th>Left stick</th><td><b>Arcade</b>: point the way to go, push further to go faster · <b>Racing</b>: steer · <b>Tank</b>: left motor</td></tr>
-      <tr><th>Right stick</th><td>Turn on the spot (Arcade, and Racing while stopped) · <b>Tank</b>: right motor</td></tr>
-      <tr><th>Right stick click</th><td>Set the way the ball faces as forward</td></tr>
+      <tr><th>Right stick</th><td>Aim: turn on the spot until the tail light faces you, then let go: that way becomes forward (Arcade) · Racing: turn while stopped · <b>Tank</b>: right motor</td></tr>
+      <tr><th>Right stick click</th><td>Set the way the ball faces as forward straight away</td></tr>
       <tr><th>RT / LT</th><td><b>Racing</b>: throttle / brake; keep holding LT when stopped to reverse</td></tr>
       <tr><th>LT quick tap</th><td>While driving and turning: spin! (tick Tricks to score them)</td></tr>
       <tr><th>LB (hold)</th><td>Precision: a third of the max speed</td></tr>
@@ -208,7 +217,13 @@
         <p class="hint" id="padStatus" style="margin:4px 0 0"></p>
       </div>
       <button class="stopbtn danger" id="btnStop">STOP (Space)</button>
-      <p class="hint">Drag the pad, or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, or an Xbox controller (B always stops). With two robots, <kbd>Tab</kbd> swaps which one you drive.</p>
+      <p class="hint">Drag the pad, or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, or an Xbox controller (B always stops). With two robots, <kbd>Tab</kbd> swaps which one you drive; the Controllers card says what each input drives.</p>
+    </section>
+
+    <section class="card" id="ctlCard">
+      <h2>Controllers <span class="right"><span class="muted" id="ctlCount"></span></span></h2>
+      <div id="ctlList"></div>
+      <p class="hint" style="margin:6px 0 0">Choose what each input drives. <b>Follows Drive this</b> means the robot picked in the Robots card (or with <kbd>Tab</kbd>). With two controllers and two robots, controller 1 drives robot A and controller 2 the other. STOP, Space and any controller's B still stop every robot.</p>
     </section>
 
     <section class="card" id="orientCard">
@@ -283,6 +298,7 @@
           <button class="tab" data-tab="game">Tilt game</button>
           <button class="tab" data-tab="script">Script</button>
           <button class="tab" data-tab="camgames">Camera games</button>
+          <button class="tab" data-tab="bumper">Bumper cars</button>
         </span>
       </h2>
 
@@ -337,6 +353,20 @@
           <span class="muted">Sensitivity</span><input id="gameSens" type="range" min="1" max="10" value="5" style="max-width:120px">
         </div>
         <p class="hint">Pick up the Mini and use it as a controller. Tilt it to roll the marble, grab the gold coins and dodge the red mines. You get 60 seconds. Stabilisation turns off during the game so the motors don't fight your hand. If no robot is connected, the arrow keys work for practice.</p>
+      </div>
+
+      <!-- B14 Bumper cars (two robots, no camera) -->
+      <div class="tabpane" data-pane="bumper" hidden>
+        <div id="bcBoard" class="bcBoard"></div>
+        <div class="row">
+          <button id="bcStart" class="primary">Start bumper cars</button>
+          <span class="muted">Lives</span><select id="bcLives"><option>1</option><option>2</option><option selected>3</option><option>5</option></select>
+          <span class="muted" title="The faster ball must be going at least this fast for a bump to count">Hard hit</span><input id="bcHard" type="range" min="5" max="60" value="15" style="max-width:110px"><span class="val" id="bcHardV">15 cm/s</span>
+          <button id="bcControls" class="small" title="For one controller: the keys and on-screen pad drive the first robot, the controller drives the second">Keys → 1st robot, controller → 2nd</button>
+        </div>
+        <p id="bcStatus" class="hint" style="margin:4px 0"></p>
+        <ol id="bcHits" class="bcHits"></ol>
+        <p class="hint">Two robots ram each other. Each ball's light shows its lives: bright for full lives, dimmer as they go, blinking on the last one. The faster ball wins a bump and the slower one loses a life; at about the same speed it's head-on and both do. A hit only counts when both balls feel it, so walls don't count. After a hit the ball that was hit blinks white, and nobody can be hit for 1.5 s. Last ball with lives wins. Drive with the keys, the on-screen pad or a controller (the Controllers card says which drives which). STOP stops the balls; the Stop game button ends the game.</p>
       </div>
 
       <!-- Camera games -->
@@ -910,7 +940,7 @@ const state = {
   sensorTimes: [], lastSample: {}, recording: [], unsupported: new Set(),
   echo: { last: null, sum: 0, n: 0 }, collisions: 0, collisionOn: false,
   lastHeading: 0, lastSent: { speed: 0, heading: 0 }, aiming: false,
-  keys: new Set(), joy: { active: false, x: 0, y: 0, id: null }, pad: { x: 0, y: 0 }, padCmd: null,
+  keys: new Set(), joy: { active: false, x: 0, y: 0, id: null },
   tilt: { on: false, calib: null, x: 0, y: 0, seen: false },
   mode: null, modeAC: null, lastDriveAt: 0, voltage: null,
   cam: { az: -35, el: 28 }, sphereStyle: 'solid',
@@ -973,7 +1003,11 @@ function measuredRolling() {
 }
 state.lastReq = { speed: 0, heading: 0 };
 /* The one place roll commands with speed > 0 go through (manual, autopilot, replay, scripts, explore). */
+/* B41: the ball being held as a controller (see "held ball" further down) */
+const held = { on: false, robot: null, armed: false, calib: null, vec: { x: 0, y: 0 }, lastAt: 0, fallAt: 0, note: '', cfg: Object.assign({ tilt: 25, fx: false, fy: false, smooth: 0.6, dead: 0.22 }, store.get('held.cfg', {})) };
+const isHeld = r => held.on && held.robot === r;
 function sendDrive(speed, heading) {
+  if (speed > 0 && isHeld(robots[0])) speed = 0;               // B41: the ball in your hand never drives
   const now = performance.now();
   if (speed > 0 && typeof fenceBlocks === 'function' && fenceBlocks(heading, speed)) speed = 0;   // virtual fences (camera panel)
   let eff = speed;
@@ -1058,7 +1092,7 @@ sphero.addEventListener('status', async e => {
   if (st === 'connecting') { setStatus('busy', 'Connecting…'); return; }
   if (st === 'connected') {
     document.body.classList.add('connected');
-    setStatus('ok', 'Connected'); $('#devname').textContent = name;
+    setStatus('ok', 'Connected'); renderHeader();
     $('#btnConnect').textContent = 'Connect another'; $('#btnReconnect').style.display = 'none';
     state.connStart = Date.now(); state.unsupported.clear();
     log('INFO', `connected to ${name}`);
@@ -1099,14 +1133,33 @@ $('#btnConnect').onclick = async () => {
 $('#btnReconnect').onclick = async () => {
   try { await sphero.open(); } catch (e) { log('ERR', 'reconnect: ' + e.message); setStatus('bad', 'Reconnect failed'); }
 };
+/* Disconnect and Sleep act on every connected robot */
+const liveRobots = () => robots.filter(r => r.sphero.connected);
 $('#btnDisconnect').onclick = async () => {
   try { await stopDrive(); } catch {}
-  sphero.disconnect();
+  if (held.on) { try { await heldStop('disconnecting'); } catch {} }
+  for (const r of liveRobots()) r.sphero.disconnect();
 };
 $('#btnSleep').onclick = async () => {
-  try { await sphero.sleep(); log('INFO', 'sleep command accepted. The robot will disconnect shortly.'); } catch (e) { log('ERR', e.message); }
+  if (held.on) { try { await heldStop('going to sleep'); } catch {} }
+  const names = [];
+  for (const r of liveRobots()) { try { await r.sphero.sleep(); names.push(robotMeta(r).label); } catch (e) { log('ERR', `${robotMeta(r).label}: ${e.message}`); } }
+  if (names.length) log('INFO', `sleep command accepted by ${names.join(' and ')}. ${names.length > 1 ? 'They' : 'It'} will disconnect shortly.`);
 };
-window.addEventListener('beforeunload', () => { try { sphero.disconnect(); } catch {} });
+window.addEventListener('beforeunload', () => { for (const r of robots) { try { r.sphero.disconnect(); } catch {} } });
+/* the header lists every connected robot, with its colour */
+let headerKey = '';
+function renderHeader() {
+  const live = liveRobots(), key = live.map(r => [r.id, r.sphero.device && r.sphero.device.name, robotMeta(r).label, robotColour(r)].join(':')).join('|');
+  if (key === headerKey) return; headerKey = key;
+  $('#devname').innerHTML = live.map(r => `<span class="ctlDot" style="display:inline-block;vertical-align:-1px;background:${robotColour(r)}"></span> ${r.sphero.device ? r.sphero.device.name : ''} <span class="muted">(${robotMeta(r).label})</span>`).join(' &nbsp;·&nbsp; ');
+  $('#btnDisconnect').title = live.length > 1 ? 'Disconnect every robot' : 'Disconnect the robot';
+  $('#btnSleep').title = live.length > 1 ? 'Put every robot to sleep' : 'Put the robot to sleep';
+  if (!sphero.connected && live.length) setStatus('ok', 'Connected');   // robot A gone, another still here
+  document.body.classList.toggle('connected', sphero.connected);
+  $('#btnSleep').classList.toggle('disabled-when-off', !live.length || sphero.connected); $('#btnDisconnect').classList.toggle('disabled-when-off', !live.length || sphero.connected);
+}
+setInterval(renderHeader, 500);
 
 /* ---------- robots (backlog B47: more than one Mini in one page) ----------
    Robot A is the main robot: it's the global `sphero` + `state`, and every existing feature (autopilot, map,
@@ -1154,7 +1207,7 @@ function selectDriveRobot(id) {
   const r = robotById(id); if (!r || (!r.primary && !r.sphero.connected)) return false;
   if (driveRobotId === id) return true;
   stopDrive(); driveRobotId = id;
-  if (typeof ctl !== 'undefined') { ctl.racing.heading = null; ctl.aimHeading = null; }
+  if (typeof ctl !== 'undefined') for (const pc of ctl.pads.values()) if (bindOf(pc.src) === 'auto') { pc.racing.heading = null; pc.aimHeading = null; }
   log('INFO', `the controls now drive ${robotMeta(r).label}${r.primary ? ' (robot A)' : ''}`);
   renderRobots(true); return true;
 }
@@ -1200,6 +1253,7 @@ function robotLed(r, hex) { return setRobotColour(r, hex); }
 /* drive an extra robot: the same start-up boost as robot A (shared kick / min settings), its own timing */
 function robotSend(r, speed, heading) {
   if (r.primary) { sendDrive(speed, heading); return; }
+  if (speed > 0 && isHeld(r)) speed = 0;                     // B41: the ball in your hand never drives
   const st = r.st, now = performance.now(), s = st.lastSample; let eff = speed;
   if (boost.on && speed > 0) {
     eff = Math.max(speed, boost.min);
@@ -1213,6 +1267,7 @@ function robotSend(r, speed, heading) {
   st.lastReq = { speed, heading }; r.sphero.drive(eff, heading);
 }
 function stopExtraRobots() {
+  for (const r of robots) if (!r.primary && r.st.auto) { r.st.auto.ac.abort(); r.st.auto = null; }
   for (const r of robots) if (!r.primary && r.sphero.connected) {
     clearTimeout(r.st.boostTimer); r.sphero.drive(0, r.st.lastHeading);
     r.st.lastSent = { speed: 0, heading: r.st.lastHeading }; r.st.lastReq = { speed: 0, heading: r.st.lastHeading };
@@ -1225,6 +1280,7 @@ function extraLayout() {
   return buildFieldLayout(SENSORS.filter(g => ids.has(g.id)));
 }
 async function streamExtra(r) {
+  if (isHeld(r)) return streamHeld(r);                      // B41: a held ball keeps its fast tilt stream
   const L = extraLayout(); r.st.activeFields = L.fields;
   try { await r.sphero.setSensorStreaming(+$('#interval').value || 100, L.mask, L.extMask); }
   catch (e) { log('ERR', `${robotMeta(r).label}: sensors: ${e.message}`); }
@@ -1237,6 +1293,7 @@ function extraSensorPacket(r, d) {
   const s = { t: Date.now() }; fields.forEach((f, i) => { s[f.key] = floats[i] * f.scale; });
   if (r.st.voltage) s.battery = r.st.voltage;
   r.st.lastSample = s; r.st.sensorTimes.push(performance.now()); if (r.st.sensorTimes.length > 40) r.st.sensorTimes.shift();
+  heldSample(r, s);
   if (viewR() === r) showSample(s, fields);
 }
 async function setupExtraRobot(r) {
@@ -1260,7 +1317,7 @@ function makeExtraRobot() {
     const p = e.detail;
     if (p.did === DEV.SENSOR && p.cid === 0x02) extraSensorPacket(r, p.data);
     else if (p.did === DEV.SENSOR && p.cid === 0x12) {
-      r.st.collisions++; if (driveTarget() === r) padRumble('bump'); flashRobotRow(r);
+      r.st.collisions++; padRumble('bump', r); flashRobotRow(r); bumperCollision(r, p.data);
       if (viewR() === r) { $('#colCount').textContent = r.st.collisions; const card = $('#colCount').closest('.card'); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
     }
   });
@@ -1302,7 +1359,7 @@ async function identifyRobot(r) {
 }
 async function robotSetForward(r) {
   if (!r.sphero.connected) return;
-  if (r.primary) { $('#btnSetForward').click(); return; }
+  if (r.primary) { await setForwardA(); return; }
   try { await r.sphero.resetHeading(); r.st.lastHeading = 0; r.st.lastSent = { speed: 0, heading: 0 }; log('INFO', `${robotMeta(r).label}: this direction is now forward`); }
   catch (e) { log('ERR', e.message); }
 }
@@ -1315,7 +1372,8 @@ function renderRobots(force) {
     const m = robotMeta(r), on = r.sphero.connected, s = r.st.lastSample, drive = driveTarget() === r, view = viewR() === r;
     const pos = 'posX' in s ? `${s.posX.toFixed(0)}, ${s.posY.toFixed(0)} cm` : '–';
     return { r, m, on, drive, view, key: [r.id, m.label, robotColour(r), on, drive, view, r.sphero.device && r.sphero.device.name].join('|'),
-             live: `${on ? 'connected' : r.sphero.device ? 'disconnected' : 'not connected'} · battery ${on ? pct(r.st.voltage) : '–'} · position ${on ? pos : '–'}` };
+             live: `${on ? 'connected' : r.sphero.device ? 'disconnected' : 'not connected'} · battery ${on ? pct(r.st.voltage) : '–'} · position ${on ? pos : '–'}` +
+                   (on && typeof inputsFor === 'function' ? ` · driven by ${inputsFor(r).join(', ') || 'nothing'}` : '') };
   });
   const sig = rows.map(x => x.key).join('#');
   if (force || sig !== robotsRendered) {
@@ -1489,6 +1547,7 @@ function buildValueTable(fields) {
     + `<tr><td>battery</td><td id="v_battery">${v ? v.toFixed(2) : '–'}</td><td>V</td></tr>`;
 }
 async function startStreaming() {
+  if (isHeld(robots[0])) { restreamExtras(); return streamHeld(robots[0]); }   // B41: robot A is being held: keep its fast tilt stream
   const groups = selectedSensors();
   if (!groups.length) { await stopStreaming(); return; }
   const { fields, mask, extMask } = buildFieldLayout(groups);
@@ -1531,6 +1590,7 @@ function onSensorPacket(data) {
   fields.forEach((f, i) => { sample[f.key] = floats[i] * f.scale; });
   if (state.voltage) sample.battery = state.voltage; // so CSV recordings include it
   state.lastSample = sample;
+  heldSample(robots[0], sample);
   if (viewR().primary) showSample(sample, fields);
   fuseRecord(sample);
   mapOnSample();
@@ -1553,8 +1613,9 @@ function onCollision(d) {
   if (d.length >= 16) txt = `accel x=${i16(d, 0)} y=${i16(d, 2)} z=${i16(d, 4)}  axis=${d[6]}  power x=${i16(d, 7)} y=${i16(d, 9)}  speed=${d[11]}  t=${u32(d, 12)}`;
   if (viewR().primary) { $('#colLast').textContent = txt; const card = $('#colCount').closest('.card'); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
   log('ASYNC', 'collision ' + txt);
-  if ($('#ledCollision').checked) ledFlash([255, 0, 0], 350);
+  if ($('#ledCollision').checked && !bumper.running) ledFlash([255, 0, 0], 350);
   padRumble('bump');
+  bumperCollision(robots[0], d);
   mapOnCollision();
   for (const fn of script.collisionHandlers) {
     try { const r = fn({ raw: d }); if (r && r.catch) r.catch(e => scriptLog('✗ in onCollision: ' + e.message, 'err')); }
@@ -1786,18 +1847,95 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU:
 const PAD_MODES = ['arcade', 'racing', 'tank'], PAD_MODE_NAMES = { arcade: 'Arcade', racing: 'Racing', tank: 'Tank' };
 const PAD_DEAD = 0.15, PAD_TURN_RATE = 150 /* °/s */, TURBO_COST = 0.34, TURBO_REFILL = 0.1 /* per s */, TURBO_MS = 700;
 const PAD_COLOURS = ['#ff0000', '#ff8000', '#ffff00', '#00ff00', '#00ffff', '#0040ff', '#ff00ff', '#ffffff'];
-const PAD_CONFIRM = { path: '#btnPathGo', macro: '#btnMacroPlay', game: '#btnGame', camgames: '#cgStart', script: '#btnScriptRun' };
+const PAD_CONFIRM = { path: '#btnPathGo', macro: '#btnMacroPlay', game: '#btnGame', camgames: '#cgStart', script: '#btnScriptRun', bumper: '#bcStart' };
+/* B48 input layer: every input is a "source" bound to a robot. Sources: keys, the on-screen pad (touch), phone tilt,
+   and each controller (gp0, gp1… by gamepad.index). A binding is 'auto' (follows "Drive this" / Tab), a robot id
+   ('a', 'b'), or 'off'. Choices made in the Controllers card are saved; the automatic two-controller pairing isn't. */
+let ctlRendered = '';
+const SOURCE_NAMES = { keys: '⌨️ Keyboard', touch: '🕹️ On-screen pad', tilt: '📱 Phone tilt', held: '✋ Held ball' };
+const inputs = { saved: store.get('inputs.bind', {}), live: {}, paired: false };
+const bindOf = src => inputs.live[src] || inputs.saved[src] || 'auto';
+function resolveBind(b) {
+  if (b === 'off') return null;
+  if (b === 'auto') return driveTarget();
+  const r = robotById(b); return r && (r.primary || r.sphero.connected) ? r : null;
+}
+function srcRobot(src) {
+  if (src === 'held') {                                     // B41: "auto" for the held ball means the other ball
+    if (!held.on) return null;
+    const b = bindOf('held'), r = b === 'auto' ? robots.find(o => o !== held.robot && (o.primary ? sphero.connected : o.sphero.connected)) || null : resolveBind(b);
+    return r === held.robot ? null : r;
+  }
+  const r = resolveBind(bindOf(src));
+  return held.on && r === held.robot ? null : r;            // nothing drives the ball in your hand
+}
+function stopRobot(r) {
+  if (!r || !r.sphero.connected) return;
+  if (r.primary) { if (state.mode) stopAuto('stopped'); sphero.drive(0, state.lastHeading); state.lastSent = { speed: 0, heading: state.lastHeading }; state.lastReq = { ...state.lastSent }; return; }
+  if (r.st.auto) { r.st.auto.ac.abort(); r.st.auto = null; }
+  clearTimeout(r.st.boostTimer); r.sphero.drive(0, r.st.lastHeading);
+  r.st.lastSent = { speed: 0, heading: r.st.lastHeading }; r.st.lastReq = { ...r.st.lastSent };
+}
+function setBind(src, b, save = true) {
+  const was = srcRobot(src);
+  inputs.live[src] = b; if (save) { inputs.saved[src] = b; store.set('inputs.bind', inputs.saved); }
+  const pc = [...ctl.pads.values()].find(p => p.src === src);
+  if (pc) { if (pc.tank.active) padTankOff(pc); pc.racing.heading = null; pc.aimHeading = null; pc.vec.x = pc.vec.y = 0; pc.cmd = null; }
+  if (src === 'keys') state.keys.clear();
+  if (was && was !== srcRobot(src)) stopRobot(was);
+  if (save) log('INFO', `${sourceName(src)} now drives ${bindLabel(b)}`);
+  renderControllers(true); renderRobots(true);
+}
+function bindLabel(b) {
+  if (b === 'off') return 'nothing';
+  if (b === 'auto') return `the robot picked with Drive this (${robotMeta(driveTarget()).label})`;
+  const r = robotById(b); return r ? robotMeta(r).label : `robot ${b.toUpperCase()}`;
+}
+function sourceName(src) {
+  if (SOURCE_NAMES[src]) return SOURCE_NAMES[src];
+  const pc = [...ctl.pads.values()].find(p => p.src === src); return `🎮 Controller ${pc ? pc.n : src.slice(2)}`;
+}
+/* the inputs driving a robot right now (for the Robots card) */
+function inputsFor(r) {
+  const out = [];
+  if (srcRobot('keys') === r) out.push('keys');
+  if (srcRobot('touch') === r) out.push('on-screen pad');
+  if (state.tilt.on && srcRobot('tilt') === r) out.push('tilt');
+  if (held.on && srcRobot('held') === r) out.push(`held ${robotMeta(held.robot).label}`);
+  for (const pc of ctl.pads.values()) if (pc.robot === r) out.push(`controller ${pc.n}`);
+  return out;
+}
+/* two controllers and two robots: controller 1 drives robot A and controller 2 the other one (once per visit, unless you chose yourself) */
+function autoPair() {
+  if (inputs.paired) return;
+  const pads = [...ctl.pads.values()].sort((a, b) => a.index - b.index), live = robots.filter(r => r.primary ? sphero.connected : r.sphero.connected);
+  if (pads.length < 2 || live.length < 2) return;
+  inputs.paired = true;
+  if (pads.slice(0, 2).some(pc => inputs.saved[pc.src] || inputs.live[pc.src])) return;
+  setBind(pads[0].src, live[0].id, false); setBind(pads[1].src, live[1].id, false);
+  log('INFO', `two controllers: controller 1 drives ${robotMeta(live[0]).label}, controller 2 drives ${robotMeta(live[1]).label} (change it in the Controllers card)`);
+  padRumble('saved', pads[0]); padRumble('saved', pads[1]);
+}
+
 const ctl = {
-  gp: null, id: null, prev: [], polledAt: 0, mode: store.get('pad.mode', 'arcade'), precision: false,
-  rumbleOn: store.get('pad.rumble', true), rumbleUntil: 0, lowBatteryWarned: false,
-  viewDownAt: 0, viewUsed: false, aimingUntil: 0, aimHeading: null,
-  racing: { heading: null, brakeAt: 0 },
-  turbo: { level: 1, until: 0, heading: null },
-  tank: { active: false, l: 0, r: 0, sentAt: 0, busy: false, guardAt: 0 },
+  pads: new Map(),               // B48: one entry per connected controller, by gamepad.index
+  gp: null, id: null,            // the first controller: the Drive card's row and Claude's controller() status
+  polledAt: 0, rumbleOn: store.get('pad.rumble', true), lowBatteryWarned: false,
   macro: { slots: store.get('pad.macros', { L: [], R: [] }), rec: null, t0: 0, events: [], playing: null },
-  trick: { on: store.get('pad.tricks', false), ltAt: 0, ltSpeed: 0, spin: null, score: 0, combo: 0, lastAt: 0, best: store.get('pad.trickBest', 0) },
+  trick: { on: store.get('pad.tricks', false), score: 0, combo: 0, lastAt: 0, best: store.get('pad.trickBest', 0) },
   toast: '', toastUntil: 0,
 };
+/* one controller's own state: its mode, turbo meter, racing heading, tank motors, aim and spin */
+function newPad(g) {
+  const n = [...ctl.pads.values()].reduce((m, p) => Math.max(m, p.n), 0) + 1;
+  return { isPad: true, index: g.index, src: 'gp' + g.index, n, id: g.id, gp: g, prev: g.buttons.map(b => b.pressed), ltOn: false,
+    mode: store.get(g.index ? `pad.mode.${g.index}` : 'pad.mode', 'arcade'), precision: false, rumbleUntil: 0, robot: null,
+    viewDownAt: 0, viewUsed: false, aimingUntil: 0, aimHeading: null, unboundAt: 0,
+    racing: { heading: null, brakeAt: 0, reversing: false }, turbo: { level: 1, until: 0, heading: null },
+    tank: { active: false, l: 0, r: 0, sentAt: 0, busy: false, guardAt: 0, robot: null },
+    lt: { at: 0, speed: 0, turn: 0 }, spin: null, vec: { x: 0, y: 0 }, cmd: null, hold: false };
+}
+const firstPad = () => [...ctl.pads.values()].sort((a, b) => a.n - b.n)[0] || null;
 const padDz = v => Math.abs(v) < PAD_DEAD ? 0 : (v - Math.sign(v) * PAD_DEAD) / (1 - PAD_DEAD);
 /* B10 camera director: one zoom + pan shared by every camera view (Camera panel, Camera games, What Claude sees).
    Pan is an offset of the view's centre, in video pixels, from where that view would normally centre. */
@@ -1814,76 +1952,90 @@ function directorBadge(g, w) {
   const t = `🎥 ×${director.zoom.toFixed(1)}`; g.font = '600 12px system-ui'; const tw = g.measureText(t).width;
   g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(w - tw - 18, 34, tw + 12, 18); g.fillStyle = '#f5c542'; g.textAlign = 'left'; g.fillText(t, w - tw - 12, 47);
 }
-function directorToggle() {
-  if (ctl.mode === 'tank' && !director.on) { padToast('Camera director needs the right stick: switch out of Tank mode first'); return; }
+function directorToggle(pc) {
+  if (pc && pc.mode === 'tank' && !director.on) { padToast('Camera director needs the right stick: switch out of Tank mode first'); return; }
   director.on = !director.on;
   if (!director.on) { director.zoom = 1; director.px = director.py = 0; }
   padToast(director.on ? '🎥 Camera director: right stick pans, D-pad ▲▼ zooms, right-stick click resets. Left-stick click to finish.' : 'Camera director off', director.on ? 4000 : 1500);
 }
 function directorReset() { director.zoom = 1; director.px = director.py = 0; padToast('🎥 View reset'); }
 /* B01 precision: LB cuts the max speed to a third, but never below the speed the ball needs to keep rolling */
-function padMax() {
+function padMax(precise) {
   const m = +$('#maxSpeed').value;
-  return ctl.precision ? Math.min(m, Math.max(Math.round(m / 3), boost.on ? boost.min : 0)) : m;
+  return precise ? Math.min(m, Math.max(Math.round(m / 3), boost.on ? boost.min : 0)) : m;
 }
 function padToast(text, ms = 2200) { ctl.toast = text; ctl.toastUntil = performance.now() + ms; padStatus(); }
-/* B03 rumble: short effects, never stacked (a bump may cut in) */
+/* B03 rumble: short effects, never stacked (a bump may cut in). target: a controller, a robot (the controllers
+   driving it; robot A by default, since the camera games, fences and battery warnings are about robot A) or 'all'. */
 const PAD_FX = {
   bump: [0.9, 0.4, 180], edge: [0.15, 0.6, 140], coin: [0, 0.7, 70], lap: [0.5, 0.5, 220], best: [1, 1, 420], offtrack: [0.6, 0.2, 300],
   battery: [0.8, 0.2, 180], turbo: [0.4, 0.9, 260], empty: [0, 0.3, 60], trick: [0.7, 0.7, 120], saved: [0.3, 0.3, 90], test: [0.8, 0.8, 300],
 };
-function padRumble(kind) {
-  const fx = PAD_FX[kind], gp = ctl.gp, now = performance.now();
-  if (!fx || !ctl.rumbleOn || !gp || !gp.vibrationActuator || typeof gp.vibrationActuator.playEffect !== 'function') return false;
-  if (now < ctl.rumbleUntil && !['bump', 'test', 'empty'].includes(kind)) return false;
-  const [strong, weak, ms] = fx, play = () => gp.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {});
-  play(); if (kind === 'battery') setTimeout(play, ms + 120);
-  ctl.rumbleUntil = now + ms * (kind === 'battery' ? 2.5 : 1);
-  return true;
+const canRumble = pc => !!(pc && pc.gp && pc.gp.vibrationActuator && typeof pc.gp.vibrationActuator.playEffect === 'function');
+function padRumble(kind, target = robots[0]) {
+  const fx = PAD_FX[kind]; if (!fx || !ctl.rumbleOn) return false;
+  const list = target === 'all' ? [...ctl.pads.values()] : target && target.isPad ? [target] : [...ctl.pads.values()].filter(pc => pc.robot === target);
+  const now = performance.now(), [strong, weak, ms] = fx; let any = false;
+  for (const pc of list) {
+    if (!canRumble(pc)) continue;
+    if (now < pc.rumbleUntil && !['bump', 'test', 'empty'].includes(kind)) continue;
+    const act = pc.gp.vibrationActuator, play = () => act.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {});
+    play(); if (kind === 'battery') setTimeout(play, ms + 120);
+    pc.rumbleUntil = now + ms * (kind === 'battery' ? 2.5 : 1); any = true;
+  }
+  return any;
 }
 function padStatus() {
   const box = $('#padStatus'); if (!box) return;
-  const now = performance.now(), m = ctl.macro, slot = s => m.slots[s].length > 1 ? `${(m.slots[s][m.slots[s].length - 1].t / 1000).toFixed(1)} s` : 'empty';
+  const now = performance.now(), m = ctl.macro, pc = firstPad(), slot = s => m.slots[s].length > 1 ? `${(m.slots[s][m.slots[s].length - 1].t / 1000).toFixed(1)} s` : 'empty';
   const bits = [];
   if (ctl.toast && now < ctl.toastUntil) bits.push(ctl.toast);
   else {
     if (m.rec) bits.push(`● Recording into ${m.rec === 'L' ? '◀' : '▶'}: drive, then View + ${m.rec === 'L' ? '◀' : '▶'} again to save`);
     else if (m.playing) bits.push(`▶ Playing macro ${m.playing === 'L' ? '◀' : '▶'} (move a stick to stop)`);
     if (director.on) bits.push(`🎥 Camera director ×${director.zoom.toFixed(1)}`);
-    if (ctl.precision) bits.push('Precision (LB): max ' + padMax());
+    if (pc && pc.precision) bits.push('Precision (LB): max ' + padMax(true));
     if (!m.rec && !m.playing) bits.push(`Macros: ◀ ${slot('L')} · ▶ ${slot('R')}`);
   }
   box.textContent = bits.join(' · ');
 }
+const padShortName = id => id.replace(/\s*\(.*?Vendor.*?\)\s*/i, ' ').trim();
 function padUI() {
-  const on = !!ctl.id;
-  $('#padName').textContent = on ? `🎮 ${ctl.id.replace(/\s*\(.*?Vendor.*?\)\s*/i, ' ').trim()}` : '🎮 No controller. Pair an Xbox controller over Bluetooth, then press any button on it.';
-  $('#padRow').hidden = !on; $('#padMode').value = ctl.mode; padStatus();
+  const pc = firstPad(), more = ctl.pads.size - 1;
+  $('#padName').textContent = pc ? `🎮 ${padShortName(pc.id)}${more > 0 ? ` (and ${more} more: see the Controllers card)` : ''}` : '🎮 No controller. Pair an Xbox controller over Bluetooth, then press any button on it.';
+  $('#padRow').hidden = !pc; if (pc) $('#padMode').value = pc.mode; padStatus(); renderControllers(true);
 }
-function padSetMode(mode) {
-  if (!PAD_MODES.includes(mode)) return;
-  if (ctl.mode === 'tank' && mode !== 'tank') padTankOff();
+function padSetMode(mode, pc = firstPad()) {
+  if (!PAD_MODES.includes(mode) || !pc) return;
+  if (pc.mode === 'tank' && mode !== 'tank') padTankOff(pc);
   if (mode === 'tank' && director.on) directorToggle();
-  ctl.mode = mode; store.set('pad.mode', mode); $('#padMode').value = mode;
-  ctl.racing.heading = null; ctl.racing.brakeAt = 0;
-  padToast({ arcade: 'Arcade: the left stick points the way to go', racing: 'Racing: RT go, LT brake (hold when stopped to reverse), left stick steers', tank: 'Tank: left stick = left motor, right stick = right motor' }[mode], 3500);
+  pc.mode = mode; store.set(pc.index ? `pad.mode.${pc.index}` : 'pad.mode', mode);
+  if (pc === firstPad()) $('#padMode').value = mode;
+  pc.racing.heading = null; pc.racing.brakeAt = 0;
+  const who = ctl.pads.size > 1 ? `Controller ${pc.n}: ` : '';
+  padToast(who + { arcade: 'Arcade: the left stick points the way to go', racing: 'Racing: RT go, LT brake (hold when stopped to reverse), left stick steers', tank: 'Tank: left stick = left motor, right stick = right motor' }[mode], 3500);
+  renderControllers(true);
 }
 $('#padMode').onchange = e => padSetMode(e.target.value);
 $('#padRumble').checked = ctl.rumbleOn;
-$('#padRumble').onchange = e => { ctl.rumbleOn = e.target.checked; store.set('pad.rumble', ctl.rumbleOn); if (ctl.rumbleOn && !padRumble('test')) padToast('This controller or browser doesn\'t offer rumble'); };
+$('#padRumble').onchange = e => { ctl.rumbleOn = e.target.checked; store.set('pad.rumble', ctl.rumbleOn); if (ctl.rumbleOn && !padRumble('test', 'all')) padToast('This controller or browser doesn\'t offer rumble'); };
 $('#padTricks').checked = ctl.trick.on;
 $('#padTricks').onchange = e => { ctl.trick.on = e.target.checked; store.set('pad.tricks', ctl.trick.on); ctl.trick.score = 0; ctl.trick.combo = 0; padTrickUI(); };
 $('#btnPadHelp').onclick = () => padHelp();
 function padHelp(show) { const h = $('#padHelp'); h.hidden = show === undefined ? !h.hidden : !show; }
 $('#padHelpClose').onclick = () => padHelp(false);
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#padHelp').hidden) padHelp(false); });
-window.addEventListener('gamepaddisconnected', () => { if (ctl.id) padLost(); });
-function padLost() {
-  log('INFO', 'controller disconnected: stopping'); ctl.id = null; ctl.gp = null; ctl.prev = [];
-  if (ctl.macro.rec) padMacroRecord(ctl.macro.rec);
-  if (ctl.tank.active) padTankOff();
-  if (state.padCmd || state.pad.x || state.pad.y) stopDrive();
-  state.pad.x = state.pad.y = 0; state.padCmd = null; padUI();
+window.addEventListener('gamepaddisconnected', e => { const pc = e.gamepad && ctl.pads.get(e.gamepad.index); if (pc) padLost(pc); });
+/* a controller went away: it stops the robot it was driving (only that one) */
+function padLost(pc) {
+  if (!ctl.pads.has(pc.index)) return;
+  ctl.pads.delete(pc.index);
+  log('INFO', `controller ${pc.n} disconnected${pc.robot ? `: stopping ${robotMeta(pc.robot).label}` : ''}`);
+  if (ctl.macro.rec && pc.robot && pc.robot.primary) padMacroRecord(ctl.macro.rec, pc);
+  if (pc.tank.active) padTankOff(pc);
+  if (pc.cmd || pc.vec.x || pc.vec.y || (pc.robot && pc.robot.st.lastSent.speed)) stopRobot(pc.robot);
+  pc.vec.x = pc.vec.y = 0; pc.cmd = null;
+  const f = firstPad(); ctl.gp = f ? f.gp : null; ctl.id = f ? f.id : null; padUI();
 }
 
 /* B02 buttons */
@@ -1892,28 +2044,30 @@ function padConfirm() {
   if (pane && pane.dataset.pane === 'camgames' && cg.running && !(cg.game === 'curl' && cg.curl.phase === 'over')) {
     padToast(cg.game === 'curl' ? 'Wait for your turn: then the right stick aims and A throws' : 'The game is running: B stops the ball, the Stop button ends the game'); return;
   }
+  if (pane && pane.dataset.pane === 'bumper' && bumper.running) { padToast('Bumper cars is on: B stops the balls, the Stop game button ends the game'); return; }
   if (b && !b.disabled) { b.click(); padToast(`A: ${b.textContent.trim()}`); }
 }
-function padNextColour() {
-  if (typeof cam !== 'undefined' && cam.on && cam.tracking && cam.lockLed) { padToast('The camera is using the ball\'s light to track it, so X can\'t change the colour now'); return; }
-  const T = driveTarget(), cur = robotColour(T).toLowerCase(), i = PAD_COLOURS.indexOf(cur);   // the robot being driven; skips colours another robot has
+function padNextColour(pc) {
+  const T = pc.robot; if (!T) return;
+  if (T.primary && typeof cam !== 'undefined' && cam.on && cam.tracking && cam.lockLed) { padToast('The camera is using the ball\'s light to track it, so X can\'t change the colour now'); return; }
+  const cur = robotColour(T).toLowerCase(), i = PAD_COLOURS.indexOf(cur);   // the controller's robot; skips colours another robot has
   for (let k = 1; k <= PAD_COLOURS.length; k++) { const next = PAD_COLOURS[(i + k) % PAD_COLOURS.length]; if (!colourClash(T, next)) { setRobotColour(T, next); padToast('Light colour ' + next); return; } }
 }
 function padSpeedStep(d) {
   const s = $('#maxSpeed'); s.value = clamp(+s.value + d, +s.min, +s.max); $('#maxSpeedV').textContent = s.value; padToast('Max speed ' + s.value);
 }
 
-/* B07 turbo meter */
-function padTurbo() {
-  if (ctl.mode === 'tank') { padToast('Turbo works in Arcade and Racing'); return; }
-  const t = ctl.turbo;
-  if (t.level < TURBO_COST) { padRumble('empty'); padToast('Turbo recharging…'); return; }
-  t.level -= TURBO_COST; t.until = performance.now() + TURBO_MS; t.heading = null; padRumble('turbo');
+/* B07 turbo meter (one per controller) */
+function padTurbo(pc) {
+  if (pc.mode === 'tank') { padToast('Turbo works in Arcade and Racing'); return; }
+  const t = pc.turbo;
+  if (t.level < TURBO_COST) { padRumble('empty', pc); padToast('Turbo recharging…'); return; }
+  t.level -= TURBO_COST; t.until = performance.now() + TURBO_MS; t.heading = null; padRumble('turbo', pc);
 }
-function padTurboUI() { const el = $('#padTurbo'); if (el) { el.style.width = Math.round(ctl.turbo.level * 100) + '%'; el.style.background = ctl.turbo.level >= TURBO_COST ? 'var(--accent)' : 'var(--warn)'; } }
+function padTurboUI() { const el = $('#padTurbo'), pc = firstPad(); if (el && pc) { el.style.width = Math.round(pc.turbo.level * 100) + '%'; el.style.background = pc.turbo.level >= TURBO_COST ? 'var(--accent)' : 'var(--warn)'; } }
 
-/* B08 macro pad: two slots on the D-pad (◀ ▶). Hold View and press ◀/▶ to record; press again to save. */
-function padMacroRecord(slot) {
+/* B08 macro pad: two slots on the D-pad (◀ ▶). Hold View and press ◀/▶ to record; press again to save. Macros are robot A's. */
+function padMacroRecord(slot, pc) {
   const m = ctl.macro;
   if (m.rec === slot || m.rec) {
     const s = m.rec; m.rec = null; padMacroCapture(0, state.lastHeading);
@@ -1921,20 +2075,21 @@ function padMacroRecord(slot) {
     if (first < 0) { padToast('Nothing recorded (the ball didn\'t move)'); padStatus(); if (s === slot) return; }
     else {
       const t0 = m.events[first].t; m.slots[s] = m.events.slice(first).map(e => ({ ...e, t: e.t - t0 }));
-      store.set('pad.macros', m.slots); padRumble('saved'); padToast(`Saved to ${s === 'L' ? '◀' : '▶'}: ${(m.slots[s][m.slots[s].length - 1].t / 1000).toFixed(1)} s. Tap ${s === 'L' ? '◀' : '▶'} to play it.`, 3500);
+      store.set('pad.macros', m.slots); padRumble('saved', pc); padToast(`Saved to ${s === 'L' ? '◀' : '▶'}: ${(m.slots[s][m.slots[s].length - 1].t / 1000).toFixed(1)} s. Tap ${s === 'L' ? '◀' : '▶'} to play it.`, 3500);
       if (s === slot) return;
     }
   }
+  if (!pc.robot || !pc.robot.primary) { padToast('Macros record robot A for now'); return; }
   if (state.mode === 'replay') stopAuto('stopped');
   m.rec = slot; m.t0 = performance.now(); m.events = []; padStatus();
 }
 function padMacroCapture(speed, heading) { const m = ctl.macro; if (m.rec) m.events.push({ t: Math.round(performance.now() - m.t0), s: speed, h: heading }); }
-async function padMacroPlay(slot) {
+async function padMacroPlay(slot, pc) {
   const m = ctl.macro, ev = m.slots[slot];
   if (m.rec) return;
   if (state.mode === 'replay' && m.playing) { const was = m.playing; stopAuto('stopped'); if (was === slot) return; }
   if (!sphero.connected) return;
-  if (!driveTarget().primary) { padToast('Macros play on robot A for now'); return; }
+  if (!pc.robot || !pc.robot.primary) { padToast('Macros play on robot A for now'); return; }
   if (!ev || ev.length < 2) { padToast(`Nothing on ${slot === 'L' ? '◀' : '▶'} yet. Hold View and press ${slot === 'L' ? '◀' : '▶'} to record.`, 3000); return; }
   const ac = new AbortController(); takeControl('replay', ac); m.playing = slot; padStatus();
   try {
@@ -1943,51 +2098,53 @@ async function padMacroPlay(slot) {
   } catch {} finally { if (sphero.connected) autoDrive(0, state.lastHeading, true); releaseControl('replay'); m.playing = null; padStatus(); }
 }
 
-/* B06 tank mode: raw motor power from each stick, with its own fence / keep-in-view guard */
-function padTankGuard() {
+/* B06 tank mode: raw motor power from each stick, with its own fence / keep-in-view guard (robot A's) */
+function padTankGuard(pc) {
   if (!fencesActive()) return false;
   const p = posRaw(), s = state.lastSample; if (!p || !('velX' in s)) return false;
   const q = { x: p.x + s.velX * 0.4, y: p.y + s.velY * 0.4 }, pq = fencePenalty(q), pp = fencePenalty(p);
   const blocked = pq > 0 && pq >= pp - 0.5;
-  if (blocked && performance.now() - ctl.tank.guardAt > 1500) { ctl.tank.guardAt = performance.now(); padRumble('edge'); log('INFO', 'tank: stopped the motors at a fence / the edge of the camera picture'); }
+  if (blocked && performance.now() - pc.tank.guardAt > 1500) { pc.tank.guardAt = performance.now(); padRumble('edge', pc); log('INFO', 'tank: stopped the motors at a fence / the edge of the camera picture'); }
   return blocked;
 }
-function padTank(l, r, now) {
-  const t = ctl.tank, T = t.active ? t.robot : driveTarget();
-  if (!T.sphero.connected || (T.primary && state.aiming)) return;
-  const max = padMax(); let L = Math.round(l * max), R = Math.round(r * max);
+function padTank(pc, l, r, now) {
+  const t = pc.tank, T = t.active ? t.robot : pc.robot;
+  if (!T || !T.sphero.connected || T.st.aiming || isHeld(T)) return;
+  const max = padMax(pc.precision); let L = Math.round(l * max), R = Math.round(r * max);
   if (!t.active) {
     if (!L && !R) return;
     if (T.primary && state.mode && state.mode !== 'game') stopAuto('stopped: you took manual control');
     if (T.primary && state.mode) return;
-    t.active = true; t.robot = T; t.l = t.r = 0; log('INFO', 'tank mode: driving the two motors directly');
+    if ([...ctl.pads.values()].some(o => o !== pc && o.tank.active && o.tank.robot === T)) return;   // one tank driver per robot
+    t.active = true; t.robot = T; t.l = t.r = 0; log('INFO', `tank mode: driving ${robotMeta(T).label}'s two motors directly`);
   }
-  if ((L || R) && T.primary && padTankGuard()) L = R = 0;   // fences and the camera's edge belong to robot A
+  if ((L || R) && T.primary && padTankGuard(pc)) L = R = 0;   // fences and the camera's edge belong to robot A
   if (t.busy || ((L === t.l && R === t.r) && now - t.sentAt < 900)) return;
   t.busy = true; t.l = L; t.r = R; t.sentAt = now;
   T.sphero.rawMotors(L, R).catch(e => log('ERR', e.message)).finally(() => { t.busy = false; });
 }
-function padTankOff() {
-  const t = ctl.tank; if (!t.active) return;
+function padTankOff(pc) {
+  const t = pc.tank; if (!t.active) return;
   const T = t.robot || robots[0]; t.active = false; t.l = t.r = 0; t.robot = null;
   if (T.sphero.connected) T.sphero.rawMotors(0, 0).then(() => T.sphero.drive(0, T.st.lastHeading)).catch(() => {});
 }
+const anyTank = r => [...ctl.pads.values()].some(pc => pc.tank.active && (!r || pc.tank.robot === r));
 
-/* B09 drift tricks: a quick LT tap while driving and turning throws the ball into a full spin */
+/* B09 drift tricks: a quick LT tap while driving and turning throws the ball into a full spin (the score is shared) */
 function padTrickUI() {
   const t = ctl.trick, el = $('#padTrickScore');
   if (el) el.textContent = t.on ? `★ ${t.score}${t.combo > 1 ? ` (×${t.combo})` : ''} · best ${t.best}` : '';
 }
-function padStartSpin(dir, speed, now) {
-  const t = ctl.trick, lo = boost.on ? boost.min : 40;
-  t.spin = { start: now, dur: 750, h0: drvSt().lastHeading, dir: dir || 1, speed: Math.round(clamp(speed, lo + 15, 200)) };
-  padRumble('trick');
+function padStartSpin(pc, dir, speed, now) {
+  const lo = boost.on ? boost.min : 40;
+  pc.spin = { start: now, dur: 750, h0: pc.robot.st.lastHeading, dir: dir || 1, speed: Math.round(clamp(speed, lo + 15, 200)) };
+  padRumble('trick', pc);
 }
-function padSpinCmd(now) {
-  const s = ctl.trick.spin; if (!s) return null;
+function padSpinCmd(pc, now) {
+  const s = pc.spin; if (!s) return null;
   const k = (now - s.start) / s.dur;
   if (k >= 1) {
-    ctl.trick.spin = null;
+    pc.spin = null;
     const t = ctl.trick;
     if (t.on) {
       t.combo = now - t.lastAt < 2500 ? t.combo + 1 : 1; t.lastAt = now; t.score += t.combo;
@@ -1999,7 +2156,8 @@ function padSpinCmd(now) {
   return { speed: s.speed, heading: Math.round((s.h0 + s.dir * 360 * k + 720) % 360) };
 }
 
-/* B11 curling with the controller: on your turn the right stick aims, hold A to charge (the rumble builds), release to throw */
+/* B11 curling with the controller: on your turn the right stick aims, hold A to charge (the rumble builds), release to throw.
+   The stones are robot A, so the first controller driving robot A does the throwing. */
 function padCurlTurn() {
   if (!cg.running || cg.game !== 'curl' || cg.curl.phase !== 'aim') return false;
   return curlNames()[cg.curl.turn] !== 'Claude';
@@ -2008,32 +2166,52 @@ function padCurlDefaultAim() {
   const k = cg.curl, b = cgBall() || k.start; if (!b || !k.target) return 0;
   const bu = rawToUser(b), tu = rawToUser(k.target); return (Math.atan2(tu.x - bu.x, tu.y - bu.y) / D2R + 360) % 360;
 }
-function padRumbleLevel(f) {
-  const gp = ctl.gp; if (!ctl.rumbleOn || !gp || !gp.vibrationActuator || typeof gp.vibrationActuator.playEffect !== 'function') return;
-  gp.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: 130, strongMagnitude: 0.1 + 0.9 * f, weakMagnitude: 0.2 + 0.6 * f }).catch(() => {});
-  ctl.rumbleUntil = performance.now() + 130;
+function padRumbleLevel(f, pc) {
+  if (!ctl.rumbleOn || !canRumble(pc)) return;
+  pc.gp.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: 130, strongMagnitude: 0.1 + 0.9 * f, weakMagnitude: 0.2 + 0.6 * f }).catch(() => {});
+  pc.rumbleUntil = performance.now() + 130;
 }
 
-/* the poll: called every animation frame */
+/* the poll: called every animation frame; reads every controller */
 function pollGamepad() {
   const now = performance.now(), dt = Math.min(0.1, (now - (ctl.polledAt || now)) / 1000);
   ctl.polledAt = now;
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const p = [...pads].find(g => g && g.connected !== false && g.mapping !== 'xr-standard');
-  state.padCmd = null;
-  ctl.turbo.level = Math.min(1, ctl.turbo.level + TURBO_REFILL * dt); padTurboUI();
-  if (!p) { if (ctl.id) padLost(); state.pad.x = state.pad.y = 0; return; }
-  if (ctl.id !== p.id) { ctl.id = p.id; ctl.prev = p.buttons.map(b => b.pressed); log('INFO', `controller connected: ${p.id}`); padUI(); }
-  ctl.gp = p;
+  const all = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(g => g && g.connected !== false && g.mapping !== 'xr-standard');
+  // only gamepads with the standard (Xbox-style) layout are controllers; others (a SpaceMouse receiver, joysticks) are listed but ignored
+  const list = all.filter(g => g.mapping === 'standard'), other = all.filter(g => g.mapping !== 'standard').map(g => g.id);
+  if (other.join('|') !== (ctl.ignored || []).join('|')) { for (const id of other) if (!(ctl.ignored || []).includes(id)) log('INFO', `ignoring ${id}: not a standard gamepad layout`); ctl.ignored = other; renderControllers(true); }
+  for (const pc of [...ctl.pads.values()]) if (!list.some(g => g.index === pc.index && g.id === pc.id)) padLost(pc);
+  let changed = false;
+  for (const g of list) if (!ctl.pads.has(g.index)) {
+    const pc = newPad(g); ctl.pads.set(g.index, pc); changed = true;
+    log('INFO', `controller ${pc.n} connected: ${g.id}`);
+  }
+  for (const pc of ctl.pads.values()) pc.robot = srcRobot(pc.src);
+  const sorted = [...ctl.pads.values()].sort((a, b) => a.n - b.n);
+  ctl.curlPad = padCurlTurn() ? sorted.find(pc => pc.robot === robots[0]) || null : null;
+  if (!ctl.curlPad) cg.curl.padAim = null;
+  for (const pc of sorted) {
+    pc.gp = list.find(g => g.index === pc.index) || pc.gp;
+    pc.turbo.level = Math.min(1, pc.turbo.level + TURBO_REFILL * dt);
+    pollPad(pc, pc.gp, now, dt);
+  }
+  const f = firstPad(); ctl.gp = f ? f.gp : null;
+  if (changed || (f ? f.id : null) !== ctl.id) { ctl.id = f ? f.id : null; padUI(); }
+  autoPair();
+  padTurboUI(); drawControllers();
+}
+function pollPad(pc, p, now, dt) {
+  pc.cmd = null;
+  const T = pc.robot;
   const pressed = i => !!(p.buttons[i] && p.buttons[i].pressed), value = i => (p.buttons[i] && p.buttons[i].value) || 0;
-  const down = i => pressed(i) && !ctl.prev[i], up = i => !pressed(i) && ctl.prev[i];
+  const down = i => pressed(i) && !pc.prev[i], up = i => !pressed(i) && pc.prev[i];
   const lx = padDz(p.axes[0] || 0), ly = padDz(p.axes[1] || 0), rx = padDz(p.axes[2] || 0), ry = padDz(p.axes[3] || 0);
   const rt = value(BTN.RT) > 0.05 ? value(BTN.RT) : 0, lt = value(BTN.LT) > 0.05 ? value(BTN.LT) : 0;
+  const savePrev = () => { pc.prev = p.buttons.map(b => b.pressed); pc.prev.ltOn = pc.ltOn; };
 
   // ---- curling turn (B11): right stick aims, A charges and throws ----
-  const curling = padCurlTurn();
-  if (!curling) cg.curl.padAim = null;
-  else {
+  const curling = ctl.curlPad === pc;
+  if (curling) {
     const k = cg.curl, key = `${k.end}:${k.stones.length}:${k.turn}`;
     if (!k.padAim || k.padAim.key !== key) k.padAim = { key, heading: padCurlDefaultAim(), power: null, chargeAt: 0, buzzAt: 0 };
     const a = k.padAim;
@@ -2042,101 +2220,140 @@ function pollGamepad() {
     if (a.chargeAt && pressed(BTN.A)) {
       let f = ((now - a.chargeAt) / 1600) % 2; if (f > 1) f = 2 - f;            // power sweeps up and back down: let go at the right moment
       a.power = Math.round(50 + f * 180);
-      if (now - a.buzzAt > 120) { a.buzzAt = now; padRumbleLevel(f); }
+      if (now - a.buzzAt > 120) { a.buzzAt = now; padRumbleLevel(f, pc); }
     }
     if (a.chargeAt && up(BTN.A)) { const pw = a.power || 50, hd = a.heading; a.chargeAt = 0; a.power = null; curlThrow(k.turn, hd, pw); }
     if (down(BTN.B)) { a.chargeAt = 0; a.power = null; }
   }
 
   // ---- buttons (B02) ----
-  if (down(BTN.B)) { ctl.trick.spin = null; ctl.turbo.until = 0; padTankOff(); stopDrive(); }
-  if (pressed(BTN.B)) { state.pad.x = state.pad.y = 0; ctl.prev = p.buttons.map(b => b.pressed); return; }   // held B keeps it stopped
-  const wasPrecise = ctl.precision; ctl.precision = pressed(BTN.LB); if (wasPrecise !== ctl.precision) padStatus();
-  if (down(BTN.VIEW)) { ctl.viewDownAt = now; ctl.viewUsed = false; }
-  if (pressed(BTN.VIEW) && (down(BTN.LEFT) || down(BTN.RIGHT))) { ctl.viewUsed = true; padMacroRecord(down(BTN.LEFT) ? 'L' : 'R'); }
-  else if (!pressed(BTN.VIEW)) { if (down(BTN.LEFT)) padMacroPlay('L'); if (down(BTN.RIGHT)) padMacroPlay('R'); }
-  if (up(BTN.VIEW) && !ctl.viewUsed) padSetMode(PAD_MODES[(PAD_MODES.indexOf(ctl.mode) + 1) % PAD_MODES.length]);
+  if (down(BTN.B)) { pc.spin = null; pc.turbo.until = 0; stopDrive(); }   // any controller's B stops every robot
+  if (pressed(BTN.B)) { pc.vec.x = pc.vec.y = 0; savePrev(); return; }   // held B keeps it stopped
+  const wasPrecise = pc.precision; pc.precision = pressed(BTN.LB); if (wasPrecise !== pc.precision) padStatus();
+  if (down(BTN.VIEW)) { pc.viewDownAt = now; pc.viewUsed = false; }
+  if (pressed(BTN.VIEW) && (down(BTN.LEFT) || down(BTN.RIGHT))) { pc.viewUsed = true; padMacroRecord(down(BTN.LEFT) ? 'L' : 'R', pc); }
+  else if (!pressed(BTN.VIEW)) { if (down(BTN.LEFT)) padMacroPlay('L', pc); if (down(BTN.RIGHT)) padMacroPlay('R', pc); }
+  if (up(BTN.VIEW) && !pc.viewUsed) padSetMode(PAD_MODES[(PAD_MODES.indexOf(pc.mode) + 1) % PAD_MODES.length], pc);
   if (down(BTN.MENU)) padHelp();
-  if (down(BTN.L3)) directorToggle();                                          // B10 camera director
+  if (down(BTN.L3)) directorToggle(pc);                                        // B10 camera director
   if (down(BTN.UP)) director.on ? (director.zoom = Math.min(5, director.zoom * 1.25), padToast(`🎥 Zoom ×${director.zoom.toFixed(1)}`)) : padSpeedStep(10);
   if (down(BTN.DOWN)) director.on ? (director.zoom = Math.max(1, director.zoom / 1.25), padToast(`🎥 Zoom ×${director.zoom.toFixed(1)}`)) : padSpeedStep(-10);
-  if (director.on) { const k = 700 / director.zoom * dt; director.px += rx * k; director.py += ry * k; }
+  if (director.on && pc.mode !== 'tank') { const k = 700 / director.zoom * dt; director.px += rx * k; director.py += ry * k; }
   if (down(BTN.A) && !curling) padConfirm();
-  if (down(BTN.X)) padNextColour();
-  if (down(BTN.RB)) padTurbo();
-  if (down(BTN.R3)) { if (director.on) directorReset(); else { $('#btnSetForward').click(); ctl.racing.heading = 0; ctl.aimHeading = null; padToast('This way is now forward'); } }
+  if (down(BTN.X)) padNextColour(pc);
+  if (down(BTN.RB)) padTurbo(pc);
+  if (down(BTN.R3)) { if (director.on) directorReset(); else if (T) { robotSetForward(T); pc.racing.heading = 0; pc.aimHeading = null; padToast('This way is now forward'); } }
   // LT tap = drift spin (B09): pressed and released within 250 ms while moving and turning
-  const ltOn = value(BTN.LT) > 0.5, ltWas = !!ctl.prev.ltOn;
-  if (ltOn && !ltWas) { ctl.trick.ltAt = now; ctl.trick.ltSpeed = drvSt().lastSent.speed; ctl.trick.ltTurn = ctl.mode === 'racing' ? lx : (Math.hypot(lx, ly) > 0.5 ? (lx || 1) : 0); }
-  if (!ltOn && ltWas && now - ctl.trick.ltAt < 250 && ctl.mode !== 'tank' && ctl.trick.ltSpeed > 30 && Math.abs(ctl.trick.ltTurn) > 0.35 && !ctl.trick.spin)
-    padStartSpin(Math.sign(ctl.trick.ltTurn), ctl.trick.ltSpeed, now);
-  ctl.prev = p.buttons.map(b => b.pressed); ctl.prev.ltOn = ltOn;
+  const ltWas = pc.ltOn; pc.ltOn = value(BTN.LT) > 0.5;
+  if (T && pc.ltOn && !ltWas) { pc.lt.at = now; pc.lt.speed = T.st.lastSent.speed; pc.lt.turn = pc.mode === 'racing' ? lx : (Math.hypot(lx, ly) > 0.5 ? (lx || 1) : 0); }
+  if (T && !pc.ltOn && ltWas && now - pc.lt.at < 250 && pc.mode !== 'tank' && pc.lt.speed > 30 && Math.abs(pc.lt.turn) > 0.35 && !pc.spin)
+    padStartSpin(pc, Math.sign(pc.lt.turn), pc.lt.speed, now);
+  savePrev();
 
   // ---- movement ----
-  if (ctl.mode === 'tank') { state.pad.x = state.pad.y = 0; padTank(-ly, -ry, now); padStatus(); return; }
-  if (ctl.tank.active) padTankOff();
-  const spin = padSpinCmd(now);
-  if (spin) { state.pad.x = state.pad.y = 0; state.padCmd = { ...spin, manual: true, at: now }; return; }
-  const turbo = now < ctl.turbo.until, tSpeed = Math.max(+$('#maxSpeed').value, 230);
+  if (!T) {                                                    // bound to a robot that isn't connected, or to nothing
+    pc.vec.x = pc.vec.y = 0;
+    if ((lx || ly || rx || ry || rt) && bindOf(pc.src) !== 'off' && now - pc.unboundAt > 4000) { pc.unboundAt = now; padToast(`Controller ${pc.n} drives ${bindLabel(bindOf(pc.src))}, which isn't connected. Change it in the Controllers card.`, 3500); }
+    return;
+  }
+  if (pc.hold) {                                               // after STOP: drive again once the sticks and triggers are let go
+    if (!lx && !ly && !rx && !ry && !rt && !lt) pc.hold = false;
+    else { pc.vec.x = pc.vec.y = 0; return; }
+  }
+  if (pc.mode === 'tank') { pc.vec.x = pc.vec.y = 0; padTank(pc, -ly, -ry, now); padStatus(); return; }
+  if (pc.tank.active) padTankOff(pc);
+  const spin = padSpinCmd(pc, now);
+  if (spin) { pc.vec.x = pc.vec.y = 0; pc.cmd = { ...spin, manual: true, at: now }; return; }
+  const turbo = now < pc.turbo.until, tSpeed = Math.max(+$('#maxSpeed').value, 230);
 
-  if (ctl.mode === 'racing') {                                 // B04
-    state.pad.x = state.pad.y = 0;
-    const r = ctl.racing; if (r.heading === null) r.heading = drvSt().lastHeading;
+  if (pc.mode === 'racing') {                                  // B04
+    pc.vec.x = pc.vec.y = 0;
+    const r = pc.racing; if (r.heading === null) r.heading = T.st.lastHeading;
     const idle = rt < 0.05 && lt < 0.3, steer = lx + (idle && !director.on && !curling ? rx : 0);
     r.heading = (r.heading + steer * PAD_TURN_RATE * dt + 360) % 360;
-    const max = padMax(), lo = boost.on ? Math.min(boost.min, max) : 0;
+    const max = padMax(pc.precision), lo = boost.on ? Math.min(boost.min, max) : 0;
     let speed = 0, heading = r.heading;
     if (turbo) speed = tSpeed;
     else if (rt >= 0.05 && lt < 0.3) { speed = lo + rt * (max - lo); r.brakeAt = 0; r.reversing = false; }
     else if (lt >= 0.3) {                                       // brake; keep holding when stopped to reverse
       if (!r.brakeAt) r.brakeAt = now;
-      if (!r.reversing && drvSt().lastSent.speed === 0 && now - r.brakeAt > 450) r.reversing = true;
+      if (!r.reversing && T.st.lastSent.speed === 0 && now - r.brakeAt > 450) r.reversing = true;
       if (r.reversing) { speed = lo + lt * Math.max(0, max * 0.6 - lo); heading = (r.heading + 180) % 360; }
     } else { r.brakeAt = 0; r.reversing = false; }
     if (!speed && !steer && lt < 0.3 && !turbo) return;
-    state.padCmd = { speed: Math.round(speed), heading: Math.round(heading), manual: !!(speed || Math.abs(steer) > 0.3), at: now };
+    pc.cmd = { speed: Math.round(speed), heading: Math.round(heading), manual: !!(speed || Math.abs(steer) > 0.3), at: now };
     return;
   }
 
   // arcade
   const mag = Math.hypot(lx, ly);
   if (turbo) {
-    const t = ctl.turbo;
+    const t = pc.turbo;
     if (mag > 0.3) t.heading = Math.round((Math.atan2(lx, -ly) * 180 / Math.PI + 360) % 360);
-    else if (t.heading === null) t.heading = drvSt().lastHeading;
-    state.pad.x = state.pad.y = 0; state.padCmd = { speed: tSpeed, heading: t.heading, manual: true, at: now }; return;
+    else if (t.heading === null) t.heading = T.st.lastHeading;
+    pc.vec.x = pc.vec.y = 0; pc.cmd = { speed: tSpeed, heading: t.heading, manual: true, at: now }; return;
   }
   if (mag === 0 && Math.abs(rx) > 0 && !director.on && !curling) {   // B05 right-stick aim: turn on the spot
-    if (ctl.aimHeading === null || now > ctl.aimingUntil + 400) ctl.aimHeading = drvSt().lastHeading;
-    if (now > ctl.aimingUntil && driveTarget().sphero.connected) driveTarget().sphero.setBackLED(255);
-    ctl.aimHeading = (ctl.aimHeading + rx * PAD_TURN_RATE * dt + 360) % 360; ctl.aimingUntil = now + 900;
-    state.pad.x = state.pad.y = 0; state.padCmd = { speed: 0, heading: Math.round(ctl.aimHeading), manual: Math.abs(rx) > 0.3, at: now }; return;
+    if (pc.aimHeading === null || now > pc.aimingUntil + 400) pc.aimHeading = T.st.lastHeading;
+    if (now > pc.aimingUntil && T.sphero.connected) T.sphero.setBackLED(255);
+    pc.aimHeading = (pc.aimHeading + rx * PAD_TURN_RATE * dt + 360) % 360; pc.aimingUntil = now + 900;
+    pc.vec.x = pc.vec.y = 0; pc.cmd = { speed: 0, heading: Math.round(pc.aimHeading), manual: Math.abs(rx) > 0.3, at: now }; return;
   }
-  if (ctl.aimingUntil && now > ctl.aimingUntil) { ctl.aimingUntil = 0; ctl.aimHeading = null; const T = driveTarget(); if (T.primary) { if (sphero.connected) applyBackLED(); } else if (T.sphero.connected) T.sphero.setBackLED(0); }
-  state.pad.x = mag ? p.axes[0] : 0; state.pad.y = mag ? p.axes[1] : 0;
-  padStatus();
+  if (pc.aimingUntil && (now > pc.aimingUntil || mag > 0)) {   // aiming done (let go of the right stick, or started driving):
+    pc.aimingUntil = 0; pc.aimHeading = null;                    // like the Sphero app, the way it now faces becomes forward
+    if (T.primary) { if (sphero.connected) applyBackLED(); } else if (T.sphero.connected) T.sphero.setBackLED(T.st.backLed || 0);
+    robotSetForward(T); pc.racing.heading = 0; padToast('Aimed: this way is now forward');
+    pc.vec.x = pc.vec.y = 0; return;
+  }
+  pc.vec.x = mag ? p.axes[0] : 0; pc.vec.y = mag ? p.axes[1] : 0;
+  if (pc === firstPad()) padStatus();
 }
 padUI(); padTrickUI();
 function keyVector() {
   const k = state.keys; const x = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0), y = (k.has('d') ? 1 : 0) - (k.has('u') ? 1 : 0);
   const m = Math.hypot(x, y); return m ? { x: x / m, y: y / m } : { x: 0, y: 0 };
 }
+/* what the on-screen pad shows: the input steering the robot that Drive this picked */
 function currentVector() {
-  if (state.joy.active) return state.joy;
-  if (state.pad.x || state.pad.y) return state.pad;
-  if (state.tilt.on && (state.tilt.x || state.tilt.y)) return state.tilt;
-  return keyVector();
+  const T = driveTarget();
+  if (state.joy.active && srcRobot('touch') === T) return state.joy;
+  const p = [...ctl.pads.values()].find(pc => pc.robot === T && (pc.vec.x || pc.vec.y)); if (p) return p.vec;
+  if (held.on && held.armed && srcRobot('held') === T && (held.vec.x || held.vec.y)) return held.vec;
+  if (state.tilt.on && srcRobot('tilt') === T && (state.tilt.x || state.tilt.y)) return state.tilt;
+  return srcRobot('keys') === T ? keyVector() : { x: 0, y: 0 };
 }
+/* B48: each robot is driven by the inputs bound to it. A robot nothing is bound to is left alone (Claude, scripts, games). */
 function driveTick() {
-  const T = driveTarget(), TS = T.st;                       // B47: the robot the manual controls drive
-  if (!T.sphero.connected || ctl.tank.active) return;
   const now = performance.now();
-  if (now - ctl.polledAt > 250) { state.pad.x = state.pad.y = 0; state.padCmd = null; }   // page hidden: never keep driving on a stale stick
-  const cmd = !state.joy.active && state.padCmd && now - state.padCmd.at < 250 ? state.padCmd : null;   // racing / turbo / spin / aim from the controller
-  const v = currentVector(), mag = Math.min(1, Math.hypot(v.x, v.y));
-  if (TS.aiming) {                                          // robot A's st is state
+  if (now - ctl.polledAt > 250) for (const pc of ctl.pads.values()) { pc.vec.x = pc.vec.y = 0; pc.cmd = null; }   // page hidden: never keep driving on a stale stick
+  for (const r of robots) driveRobot(r, now);
+}
+function driveRobot(T, now) {
+  const TS = T.st;                                          // robot A's st is state
+  if (!T.sphero.connected || anyTank(T) || isHeld(T)) return;
+  const pads = [...ctl.pads.values()].filter(pc => pc.robot === T);
+  const touch = srcRobot('touch') === T, keys = srcRobot('keys') === T, tilt = state.tilt.on && srcRobot('tilt') === T, hb = held.on && srcRobot('held') === T;
+  if (!pads.length && !touch && !keys && !tilt && !hb) return;    // no input drives this robot
+  const joy = touch && state.joy.active;
+  const live = pc => pc.cmd && now - pc.cmd.at < 250;
+  const cmdPad = joy ? null : pads.find(pc => live(pc) && pc.cmd.manual) || pads.find(live);
+  const cmd = cmdPad ? cmdPad.cmd : null;                    // racing / turbo / spin / aim from a controller
+  let v = { x: 0, y: 0 };
+  const padVec = pads.find(pc => pc.vec.x || pc.vec.y);
+  if (joy) v = state.joy;
+  else if (padVec) v = padVec.vec;
+  else if (hb && held.armed && (held.vec.x || held.vec.y)) v = held.vec;   // B41: tilting the held ball
+  else if (tilt && (state.tilt.x || state.tilt.y)) v = state.tilt;
+  else if (keys) v = keyVector();
+  const mag = Math.min(1, Math.hypot(v.x, v.y));
+  if (TS.aiming) {
     if (mag < 0.3 && !(cmd && cmd.manual)) return;          // still lining it up with the Aim slider
-    endAiming(T);                                           // steering it ends the aiming (no need to press Set as forward first)
+    endAiming(T); robotSetForward(T);                       // steering it ends the aiming and, like the Sphero app, makes the aimed way forward
+    return;
+  }
+  if (!T.primary && TS.auto) {                              // B13: Claude is driving this robot
+    if (mag > 0.3 || (cmd && cmd.manual)) { TS.auto.ac.abort(); TS.auto = null; log('INFO', `${robotMeta(T).label}: Claude stopped: manual input`); renderAgent(); }
+    else return;
   }
   if (state.mode && T.primary) {                            // automatic modes run on robot A
     // Any deliberate manual input takes control back from automatic modes (except the game, which uses the ball itself).
@@ -2147,10 +2364,10 @@ function driveTick() {
   if (cmd) { speed = cmd.speed; heading = cmd.heading; }
   else if (mag > 0.08) {
     heading = Math.round((Math.atan2(v.x, -v.y) * 180 / Math.PI + 360) % 360);
-    const max = padMax(), lo = boost.on ? Math.min(boost.min, max) : 0;   // padMax: LB precision mode cuts the max speed
+    const max = padMax(pads.some(pc => pc.precision)), lo = boost.on ? Math.min(boost.min, max) : 0;   // LB precision mode cuts the max speed
     speed = Math.round(lo + mag * (max - lo));
   }
-  $('#driveReadout').textContent = `${speed} / ${heading}°`;
+  if (T === driveTarget()) $('#driveReadout').textContent = `${speed} / ${heading}°`;
   const ls = TS.lastSent;
   const changed = speed !== ls.speed || ((speed > 0 || cmd) && Math.abs(((heading - ls.heading + 540) % 360) - 180) >= 2);   // the controller can also turn the ball on the spot
   if (!changed || T.sphero.writesInFlight > 1) return;
@@ -2162,14 +2379,109 @@ function driveTick() {
 setInterval(driveTick, 60);
 async function stopDrive() {
   state.joy.active = false; state.joy.x = state.joy.y = 0; state.keys.clear();
-  ctl.turbo.until = 0; ctl.trick.spin = null; state.padCmd = null;
+  for (const pc of ctl.pads.values()) { pc.turbo.until = 0; pc.spin = null; pc.cmd = null; pc.vec.x = pc.vec.y = 0; pc.hold = true; if (pc.tank.active) padTankOff(pc); }   // a held stick doesn't restart it
   if (state.mode) stopAuto('stopped');
-  if (ctl.tank.active) padTankOff();
   stopExtraRobots();                                        // B47: STOP stops every robot
   if (!sphero.connected) return;
   sphero.drive(0, state.lastHeading); state.lastSent = { speed: 0, heading: state.lastHeading }; state.lastReq = { speed: 0, heading: state.lastHeading };
   macroCapture(0, state.lastHeading); padMacroCapture(0, state.lastHeading);
 }
+
+/* ---------- B48 Controllers card: every input, what it drives, live sticks, mode and rumble test ---------- */
+function bindOptions(src) {
+  const b = bindOf(src), opt = (v, t) => `<option value="${v}"${v === b ? ' selected' : ''}>${t}</option>`;
+  if (src === 'held') {                                     // B41: never the ball in your hand
+    const other = robots.find(o => o !== held.robot && (o.primary ? sphero.connected : o.sphero.connected));
+    return opt('auto', `The other ball${other ? ` (${robotMeta(other).label})` : ''}`) + robots.filter(r => !isHeld(r)).map(r => opt(r.id, robotMeta(r).label)).join('') + opt('off', 'Nothing (off)');
+  }
+  return opt('auto', `Follows Drive this (${robotMeta(driveTarget()).label})`) +
+    robots.map(r => opt(r.id, `${robotMeta(r).label}${r.primary ? ' (A)' : ''}${r.primary || r.sphero.connected ? '' : ' · not connected'}`)).join('') +
+    (b !== 'auto' && b !== 'off' && !robotById(b) ? opt(b, `Robot ${b.toUpperCase()} · not connected`) : '') + opt('off', 'Nothing (off)');
+}
+function renderControllers(force) {
+  const box = $('#ctlList'); if (!box) return;
+  const pads = [...ctl.pads.values()].sort((a, b) => a.n - b.n);
+  const srcs = ['keys', 'touch', 'tilt'];
+  const sig = [(ctl.ignored || []).join(','), driveTarget().id, ...robots.map(r => r.id + robotMeta(r).label + r.sphero.connected), ...srcs.map(bindOf), state.tilt.on,
+               ...pads.map(pc => [pc.src, pc.n, pc.id, bindOf(pc.src), pc.mode].join(':')), held.on, held.robot && held.robot.id, bindOf('held')].join('|');
+  if (!force && sig === ctlRendered) return;
+  ctlRendered = sig;
+  const dot = src => { const r = srcRobot(src); return r ? `<span class="ctlDot" style="background:${robotColour(r)}" title="${robotMeta(r).label}"></span>` : '<span class="ctlDot"></span>'; };
+  const row = (src, extra = '', note = '') => `<div class="ctlrow" data-src="${src}">${dot(src)}<span class="ctlName">${sourceName(src)}${note}</span>
+      <select class="ctlBind" title="The robot this input drives">${bindOptions(src)}</select>${extra}</div>`;
+  box.innerHTML =
+    pads.map(pc => row(pc.src,
+      `<select class="ctlMode" title="Driving mode (the View button switches it too)">${PAD_MODES.map(m => `<option value="${m}"${m === pc.mode ? ' selected' : ''}>${PAD_MODE_NAMES[m]}</option>`).join('')}</select>
+       <button class="small ctlRumble" title="Buzz this controller so you know which one it is">Rumble test</button>
+       <canvas class="ctlLive" width="196" height="46" title="Live: both sticks, the triggers, A B X Y and the turbo meter"></canvas>`,
+      ` <span class="muted">${padShortName(pc.id)}</span>`)).join('') +
+    (ctl.ignored || []).map(id => `<div class="ctlrow"><span class="ctlDot"></span><span class="ctlName">🚫 ${padShortName(id)} <span class="muted">· not an Xbox-style controller, so it's ignored${/3dconnexion|spacemouse/i.test(id) ? ' (SpaceMouse driving is on the backlog)' : ''}</span></span></div>`).join('') +
+    (pads.length ? '' : '<p class="hint" style="margin:0 0 6px">🎮 No controller yet. Pair an Xbox controller over Bluetooth, then press any button on it. Two controllers can drive two robots.</p>') +
+    heldRow(dot) +
+    row('keys', '', ' <span class="muted">W A S D / arrows</span>') + row('touch') + row('tilt', '', state.tilt.on ? '' : ' <span class="muted">(off: tick Phone tilt in Drive)</span>');
+  heldWire();
+  box.querySelectorAll('.ctlrow[data-src]').forEach(el => {
+    const src = el.dataset.src, pc = pads.find(p => p.src === src);
+    el.querySelector('.ctlBind').onchange = e => setBind(src, e.target.value);
+    const m = el.querySelector('.ctlMode'); if (m) m.onchange = e => padSetMode(e.target.value, pc);
+    const t = el.querySelector('.ctlRumble'); if (t) t.onclick = () => { if (!padRumble('test', pc)) padToast(ctl.rumbleOn ? 'This controller or browser doesn\'t offer rumble' : 'Rumble is switched off (Drive card)'); };
+  });
+  const n = $('#ctlCount'); if (n) n.textContent = pads.length ? `${pads.length} controller${pads.length > 1 ? 's' : ''}` : '';
+}
+/* B41: the held-ball row in the Controllers card */
+function heldRow(dot) {
+  const live = robots.filter(r => r.primary ? sphero.connected : r.sphero.connected), c = held.cfg;
+  const pick = `<select id="heldPick" title="The ball you hold in your hand">${['off', ...live.map(r => r.id)].map(v => `<option value="${v}"${(held.on ? held.robot.id : 'off') === v ? ' selected' : ''}>${v === 'off' ? 'Hold: nothing' : `Hold ${robotMeta(robotById(v)).label}`}</option>`).join('')}</select>`;
+  return `<div class="ctlrow" data-src="held">${dot('held')}<span class="ctlName">${sourceName('held')} <span class="muted">tilt one Mini to drive the other</span></span>
+      ${pick}<select class="ctlBind" title="The robot the held ball drives"${held.on ? '' : ' disabled'}>${bindOptions('held')}</select>
+      <button class="small" id="heldFwd"${held.on ? '' : ' disabled'} title="Hold it level, tail light facing you, then press: that's 'stop', and tilting away is forward">Set forward</button>
+      <canvas id="heldLive" width="46" height="46" style="margin-left:16px" title="Live tilt: the dot is where you're steering; inside the small circle = stop"></canvas>
+      <span class="muted" style="margin-left:8px">Full speed at</span><input id="heldTilt" type="range" min="10" max="45" value="${c.tilt}" style="max-width:90px"><span class="val" id="heldTiltV">${c.tilt}°</span>
+      <span class="muted" style="margin-left:8px" title="How far you can tilt before the other ball moves (the small circle in the live view)">Dead zone</span><input id="heldDead" type="range" min="5" max="45" step="1" value="${Math.round(c.dead * 100)}" style="max-width:70px"><span class="val" id="heldDeadV">${Math.round(c.dead * c.tilt)}°</span>
+      <span class="muted" style="margin-left:8px" title="Higher = steadier steering but a little slower to react">Smoothing</span><input id="heldSmooth" type="range" min="0" max="0.9" step="0.1" value="${c.smooth}" style="max-width:70px"><span class="val" id="heldSmoothV">${Math.round(c.smooth * 10)}</span>
+      <label class="chk"><input type="checkbox" id="heldFlipX"${c.fx ? ' checked' : ''}> Flip ↔</label><label class="chk"><input type="checkbox" id="heldFlipY"${c.fy ? ' checked' : ''}> Flip ↕</label>
+      <span class="hint" id="heldNote" style="flex-basis:100%;margin:2px 0 0 18px">${held.on ? held.note : (live.length < 2 ? 'Needs two robots: you hold one and it drives the other.' : 'Pick the ball you\'ll hold. Its motors turn off and its tail light comes on: hold it with the tail light facing you.')}</span></div>`;
+}
+function heldWire() {
+  const pick = $('#heldPick'); if (!pick) return;
+  pick.onchange = e => { const v = e.target.value; if (v === 'off') heldStop(); else heldStart(robotById(v)); };
+  $('#heldFwd').onclick = () => heldSetForward();
+  const save = () => store.set('held.cfg', held.cfg);
+  const deadV = () => { $('#heldDeadV').textContent = Math.round(held.cfg.dead * held.cfg.tilt) + '°'; };
+  $('#heldTilt').oninput = e => { held.cfg.tilt = +e.target.value; $('#heldTiltV').textContent = held.cfg.tilt + '°'; deadV(); save(); };
+  $('#heldDead').oninput = e => { held.cfg.dead = +e.target.value / 100; deadV(); save(); };
+  $('#heldSmooth').oninput = e => { held.cfg.smooth = +e.target.value; $('#heldSmoothV').textContent = Math.round(held.cfg.smooth * 10); save(); };
+  $('#heldFlipX').onchange = e => { held.cfg.fx = e.target.checked; save(); };
+  $('#heldFlipY').onchange = e => { held.cfg.fy = e.target.checked; save(); };
+}
+function drawControllers() {
+  drawHeld();
+  const box = $('#ctlList'); if (!box || !box.offsetParent || !ctl.pads.size) return;
+  for (const pc of ctl.pads.values()) {
+    const c = box.querySelector(`[data-src="${pc.src}"] .ctlLive`), p = pc.gp; if (!c || !p) continue;
+    const g = c.getContext('2d'), w = c.width, h = c.height, colour = pc.robot ? robotColour(pc.robot) : '#888';
+    g.clearRect(0, 0, w, h); g.lineWidth = 1.5;
+    const stick = (cx, ax, ay) => {
+      g.strokeStyle = '#8888'; g.beginPath(); g.arc(cx, 23, 19, 0, 7); g.stroke();
+      g.fillStyle = colour; g.beginPath(); g.arc(cx + clamp(p.axes[ax] || 0, -1, 1) * 15, 23 + clamp(p.axes[ay] || 0, -1, 1) * 15, 5, 0, 7); g.fill();
+    };
+    stick(22, 0, 1); stick(68, 2, 3);
+    const bar = (x, v, label) => { g.strokeStyle = '#8888'; g.strokeRect(x, 4, 9, 34); g.fillStyle = colour; g.fillRect(x, 4 + 34 * (1 - v), 9, 34 * v); g.fillStyle = '#888'; g.font = '9px system-ui'; g.textAlign = 'center'; g.fillText(label, x + 4.5, 45); };
+    const val = i => (p.buttons[i] && p.buttons[i].value) || 0, on = i => !!(p.buttons[i] && p.buttons[i].pressed);
+    bar(96, val(BTN.LT), 'LT'); bar(112, val(BTN.RT), 'RT');
+    [[BTN.Y, 0, -11, '#f5c542', 'Y'], [BTN.A, 0, 11, '#3fbf5f', 'A'], [BTN.X, -11, 0, '#3f7fff', 'X'], [BTN.B, 11, 0, '#ff4f4f', 'B']].forEach(([i, dx, dy, col, t]) => {
+      g.fillStyle = on(i) ? col : '#8884'; g.beginPath(); g.arc(148 + dx, 22 + dy, 5.5, 0, 7); g.fill();
+      g.fillStyle = on(i) ? '#000' : '#999'; g.font = '8px system-ui'; g.textAlign = 'center'; g.fillText(t, 148 + dx, 25 + dy);
+    });
+    g.strokeStyle = '#8888'; g.strokeRect(170, 4, 9, 34);                 // turbo meter
+    g.fillStyle = pc.turbo.level >= TURBO_COST ? '#f5c542' : '#a66'; g.fillRect(170, 4 + 34 * (1 - pc.turbo.level), 9, 34 * pc.turbo.level);
+    g.fillStyle = '#888'; g.font = '9px system-ui'; g.fillText('turbo', 175, 45);
+    if (pc.precision) { g.fillStyle = '#888'; g.fillText('LB', 45, 45); }
+  }
+}
+setInterval(() => renderControllers(false), 500);
+setInterval(() => { if (held.on && !ctl.pads.size) drawHeld(); }, 60);
+renderControllers(true);
 
 /* ---------- phone / tablet tilt steering ---------- */
 function onDeviceOrientation(e) {
@@ -2234,14 +2546,266 @@ $('#btnSetForward').onclick = async () => {
     await robotSetForward(r); r.st.aiming = false; $('#aim').value = 0; $('#aimV').textContent = '0°';
     if (r.sphero.connected) r.sphero.setBackLED(r.st.backLed || 0); return;
   }
+  await setForwardA();
+};
+async function setForwardA() {
   try {
     await resetHeadingKeepMap();
-    $('#aim').value = 0; $('#aimV').textContent = '0°';
+    if (viewR().primary) { $('#aim').value = 0; $('#aimV').textContent = '0°'; }
     log('INFO', 'heading reset. This direction is now forward.');
   } catch (e) { log('ERR', e.message); }
   state.aiming = false; applyBackLED();
-};
+}
 /* ---------- LED reactions ---------- */
+/* ---------- B14 bumper cars: two robots ram each other; each ball's light shows its lives ----------
+   A hit counts when both balls report a collision within PAIR_MS of each other (so walls don't count).
+   The faster ball (measured speed just before the bump) wins it and the slower one loses a life; at about
+   the same speed it's head-on and both do. After a hit nobody can be hit for SAFE_MS. */
+const BC = { PAIR_MS: 260, SAFE_MS: 1500, HEADON: 0.2 };
+const bumper = { running: false, liveAt: 0, safeUntil: 0, players: [], lives: {}, wins: {}, pending: [], hits: [], hist: {}, flash: {}, sent: {}, winner: null, endAt: 0 };
+const bcLabel = r => robotMeta(r).label;
+const bcLive = r => r.primary ? sphero.connected : r.sphero.connected;
+/* each robot's recent measured speed (cm/s), so a hit can be judged on how fast each ball was going just before it */
+setInterval(() => {
+  const now = performance.now();
+  for (const r of robots) {
+    const s = r.st.lastSample, h = bumper.hist[r.id] || (bumper.hist[r.id] = []);
+    if (s.t && Date.now() - s.t < 400 && 'velX' in s) h.push([now, Math.hypot(s.velX, s.velY)]);
+    while (h.length && now - h[0][0] > 900) h.shift();
+  }
+}, 50);
+function bcSpeed(r, at) {
+  const h = (bumper.hist[r.id] || []).filter(([t]) => t <= at - 30 && t >= at - 600).map(([, v]) => v);
+  return h.length ? Math.max(...h) : r.st.lastSent.speed * 0.8;   // no velocity in its sensor stream: judge by the speed it was told (about 0.8 cm/s per unit)
+}
+/* called by both robots' collision handlers */
+function bumperCollision(r, d) {
+  if (!bumper.running || !bumper.players.includes(r)) return;
+  const now = performance.now();
+  if (now < bumper.liveAt) return;
+  bumper.pending = bumper.pending.filter(p => now - p.t < BC.PAIR_MS && p.r !== r);
+  const other = bumper.pending.find(p => p.r !== r);
+  if (!other) { bumper.pending.push({ r, t: now, d }); return; }
+  bumper.pending = [];
+  bumperHit(Math.min(now, other.t));
+}
+function bumperHit(at) {
+  const now = performance.now(), [A, B] = bumper.players;
+  if (now < bumper.safeUntil) return;
+  const sA = bcSpeed(A, at), sB = bcSpeed(B, at), hard = +$('#bcHard').value, fast = Math.max(sA, sB);
+  const speeds = `${Math.round(sA)} vs ${Math.round(sB)} cm/s`;
+  if (fast < hard) { bcAddHit(`Just a nudge (${speeds})`); return; }
+  let losers, text;
+  if (Math.abs(sA - sB) <= Math.max(8, fast * BC.HEADON)) { losers = [A, B]; text = `Head-on! Both lose a life (${speeds})`; }
+  else {
+    const att = sA > sB ? A : B, vic = att === A ? B : A; losers = [vic];
+    text = `${bcLabel(att)} rammed ${bcLabel(vic)} (${Math.round(Math.max(sA, sB))} vs ${Math.round(Math.min(sA, sB))} cm/s)`;
+    bumper.flash[att.id] = { until: now + 500, kind: 'win' }; padRumble('trick', att);
+  }
+  bumper.safeUntil = now + BC.SAFE_MS;
+  for (const v of losers) { bumper.lives[v.id] = Math.max(0, bumper.lives[v.id] - 1); bumper.flash[v.id] = { until: now + BC.SAFE_MS, kind: 'hit' }; }
+  beep(losers.length > 1 ? 330 : 520, 140, 'square');
+  bcAddHit(text + ' · ' + bumper.players.map(r => `${bcLabel(r)} ${'❤'.repeat(bumper.lives[r.id]) || '✖'}`).join(' · '));
+  const out = bumper.players.filter(r => bumper.lives[r.id] === 0);
+  if (out.length) bumperEnd(out.length > 1 ? null : bumper.players.find(r => !out.includes(r)), out.length > 1 ? 'Both out on the same hit: a draw!' : null);
+  bumperUI();
+}
+function bcAddHit(text) { bumper.hits.unshift({ at: new Date().toLocaleTimeString(), text }); bumper.hits.length = Math.min(bumper.hits.length, 8); log('INFO', 'bumper cars: ' + text); bumperUI(); }
+/* the colour a player's light should show now (null = leave it alone) */
+function bumperLed(r, now) {
+  if (!bumper.players.includes(r)) return null;
+  const base = hexToRgb(robotColour(r)), f = bumper.flash[r.id];
+  if (bumper.winner !== undefined && !bumper.running && now < bumper.endAt) {   // the end: the winner flashes rainbow, a loser goes dim red
+    if (bumper.winner === r) return hsl((now / 4) % 360);
+    return Math.floor(now / 300) % 2 ? [60, 0, 0] : [0, 0, 0];
+  }
+  if (!bumper.running) return null;
+  if (now < bumper.liveAt) { const k = Math.floor((bumper.liveAt - now) / 1000); return k % 2 ? base : base.map(v => v >> 3); }   // countdown
+  if (f && now < f.until) {
+    if (f.kind === 'win') return base.map(v => Math.min(255, v + 90));
+    return Math.floor(now / 120) % 2 ? [255, 255, 255] : [0, 0, 0];   // just hit: blinking white while it can't be hit again
+  }
+  const lives = bumper.lives[r.id], max = bumper.maxLives || 3, k = lives <= 1 ? (Math.floor(now / 400) % 2 ? 0.25 : 0.08) : 0.25 + 0.75 * (lives - 1) / Math.max(1, max - 1);
+  return base.map(v => Math.round(v * k));
+}
+/* extra robots don't have robot A's LED loop: send their game colour here */
+setInterval(() => {
+  const now = performance.now();
+  for (const r of bumper.players) if (!r.primary && r.sphero.connected) {
+    const c = bumperLed(r, now); if (!c) continue;
+    const key = c.join(','); if (key === bumper.sent[r.id] || r.sphero.writesInFlight > 1) continue;
+    bumper.sent[r.id] = key; r.sphero.setMainLED(...c).catch(() => {});
+  }
+  if (bumper.running && bumper.players.some(r => !bcLive(r))) bumperEnd(null, `${bcLabel(bumper.players.find(r => !bcLive(r)))} disconnected: game over`);
+  if (!bumper.running && bumper.endAt && now > bumper.endAt) bumperRestoreLeds();
+}, 100);
+function bumperRestoreLeds() {
+  bumper.endAt = 0; bumper.sent = {};
+  for (const r of bumper.players) { if (r.primary) ledTick(true); else if (r.sphero.connected) r.sphero.setMainLED(...hexToRgb(robotColour(r))).catch(() => {}); }
+}
+async function bumperStart() {
+  const players = robots.filter(bcLive);
+  if (players.length < 2) { $('#bcStatus').textContent = 'Connect two robots first (Connect, then Connect another).'; return; }
+  if (state.mode) stopAuto('stopped: bumper cars');
+  bumper.players = players.slice(0, 2); bumper.maxLives = +$('#bcLives').value;
+  for (const r of bumper.players) { bumper.lives[r.id] = bumper.maxLives; bumper.wins[r.id] = bumper.wins[r.id] || 0; }
+  bumper.hits = []; bumper.pending = []; bumper.flash = {}; bumper.sent = {}; bumper.winner = undefined; bumper.endAt = 0;
+  bumper.running = true; bumper.liveAt = performance.now() + 3000; bumper.safeUntil = 0;
+  try { if (!state.collisionOn) { await sphero.configureCollision(+$('#colSens').value); state.collisionOn = true; $('#btnCollision').textContent = 'Disable'; } } catch (e) { log('ERR', e.message); }
+  for (const r of bumper.players) if (!r.primary) { try { await r.sphero.configureCollision(+$('#colSens').value); } catch {} }
+  [0, 1000, 2000].forEach(t => setTimeout(() => bumper.running && beep(440, 120), t)); setTimeout(() => bumper.running && beep(880, 250), 3000);
+  log('INFO', `bumper cars: ${bumper.players.map(bcLabel).join(' vs ')}, ${bumper.maxLives} lives each. 3, 2, 1…`);
+  bumperUI();
+}
+function bumperEnd(winner, why) {
+  if (!bumper.running) return;
+  bumper.running = false; bumper.winner = winner || null; bumper.endAt = performance.now() + 3500;
+  if (winner) { bumper.wins[winner.id]++; padRumble('best', winner); for (const r of bumper.players) if (r !== winner) padRumble('battery', r); beep(660, 120); setTimeout(() => beep(990, 300), 140); }
+  bcAddHit(why || (winner ? `🏆 ${bcLabel(winner)} wins!` : 'Game stopped'));
+  bumperUI();
+}
+function bumperUI() {
+  const box = $('#bcBoard'); if (!box) return;
+  const live = robots.filter(bcLive), ps = bumper.players.length ? bumper.players : live;
+  box.innerHTML = ps.map(r => {
+    const lives = bumper.running || bumper.endAt ? bumper.lives[r.id] : +$('#bcLives').value, max = bumper.running || bumper.endAt ? bumper.maxLives : +$('#bcLives').value;
+    const by = inputsFor(r);
+    return `<div class="bcPlayer"><span class="ctlDot" style="background:${robotColour(r)}"></span><b>${bcLabel(r)}</b>
+      <span class="bcHearts">${('<span style="color:' + robotColour(r) + '">❤</span>').repeat(lives)}${'<span class="muted">♡</span>'.repeat(Math.max(0, max - lives))}</span>
+      <span class="muted">${bumper.wins[r.id] ? `${bumper.wins[r.id]} win${bumper.wins[r.id] > 1 ? 's' : ''} · ` : ''}${by.length ? 'driven by ' + by.join(', ') : '<span style="color:var(--warn)">nothing drives it: see the Controllers card</span>'}</span></div>`;
+  }).join('') || '<p class="muted">Connect two robots to play.</p>';
+  $('#bcStart').textContent = bumper.running ? 'Stop game' : 'Start bumper cars';
+  $('#bcStart').disabled = !bumper.running && live.length < 2;
+  const st = $('#bcStatus');
+  if (bumper.running) st.textContent = performance.now() < bumper.liveAt ? 'Get ready… hits count after the countdown.' : 'Go! Ram the other ball. The faster ball wins the bump.';
+  else if (live.length < 2) st.textContent = 'Connect two robots first (Connect, then Connect another).';
+  else if (!bumper.endAt && !bumper.hits.length) st.textContent = '';
+  $('#bcHits').innerHTML = bumper.hits.map(h => `<li><span class="muted">${h.at}</span> ${h.text}</li>`).join('');
+}
+$('#bcStart').onclick = () => bumper.running ? bumperEnd(null, 'Game stopped') : bumperStart();
+$('#bcHard').oninput = e => { $('#bcHardV').textContent = e.target.value + ' cm/s'; };
+$('#bcLives').onchange = () => bumperUI();
+$('#bcControls').onclick = () => {   // one controller: it drives the second robot, the keys drive the first
+  const live = robots.filter(bcLive), pc = firstPad();
+  if (live.length < 2) { $('#bcStatus').textContent = 'Connect two robots first.'; return; }
+  setBind('keys', live[0].id); setBind('touch', live[0].id);
+  if (pc) setBind(pc.src, live[1].id); else $('#bcStatus').textContent = `No controller yet: the keys drive ${bcLabel(live[0])}. Press any button on a controller, then try again, or pick inputs in the Controllers card.`;
+  bumperUI();
+};
+setInterval(() => { if ($('[data-pane="bumper"]') && $('[data-pane="bumper"]').offsetParent || bumper.running) bumperUI(); }, 500);
+
+/* ---------- B41 held ball: hold one Mini and tilt it to drive the other ----------
+   The held ball's stabilisation goes off (so its motors don't fight your hand), its tail light comes on (hold it
+   with the tail light facing you), and it streams attitude and accelerometer every 50 ms. Tilt is measured from
+   where it was when you pressed Set forward. Dropping it (free fall or a hard jolt), or losing its signal, stops
+   the runner until you press Set forward again. The held ball itself never gets a motor command. */
+const HELD = { INTERVAL: 50, FALL_G: 0.35, FALL_MS: 80, JOLT_G: 6, STALE_MS: 400 };   // a jolt of 4 g fired just picking the ball up
+function heldGroups() { return SENSORS.filter(g => g.id === 'att' || g.id === 'acc'); }
+async function streamHeld(r) {
+  const L = buildFieldLayout(heldGroups());
+  if (r.primary) { state.activeFields = L.fields; state.expectFloats = L.fields.length; state.mismatch = 0; state.rawMode = 0; }
+  else r.st.activeFields = L.fields;
+  if (viewR() === r) buildValueTable(L.fields);
+  await r.sphero.setSensorStreaming(HELD.INTERVAL, L.mask, L.extMask);
+}
+const heldRunner = () => srcRobot('held');
+async function heldStart(r) {
+  if (held.on) await heldStop('switching balls');
+  if (!r || !(r.primary ? sphero.connected : r.sphero.connected)) { heldNote('Connect that robot first.'); return false; }
+  if (r.primary && state.mode) stopAuto('stopped: robot A is being held as a controller');
+  if (r.st.auto) { r.st.auto.ac.abort(); r.st.auto = null; }
+  for (const pc of ctl.pads.values()) if (pc.tank.active && pc.tank.robot === r) padTankOff(pc);
+  stopRobot(r);
+  Object.assign(held, { on: true, robot: r, armed: false, calib: null, vec: { x: 0, y: 0 }, lastAt: 0, fallAt: 0, prevStab: r.st.stab !== false, prevBack: r.st.backLed || 0, prevStreaming: state.streaming, note: '' });
+  // each step on its own, so one the firmware refuses can't block the others
+  held.rawOff = false;
+  try { await r.sphero.setStabilization(false); r.st.stab = false; }
+  catch (e) {                                               // some Minis refuse "stabilisation off" (bad command id):
+    try { await r.sphero.rawMotors(0, 0); held.rawOff = true; log('INFO', `held ball: ${robotMeta(r).label} doesn't take "stabilisation off", so its motors are switched off with a raw-motor stop instead`); }
+    catch (e2) { log('ERR', `held ball: couldn't switch ${robotMeta(r).label}'s motors off: ${e2.message}`); }
+  }
+  try { r.st.backLed = 255; if (r.primary) applyBackLED(); else await r.sphero.setBackLED(255); } catch (e) { log('ERR', `held ball: tail light: ${e.message}`); }
+  try { await streamHeld(r); } catch (e) { log('ERR', `held ball: tilt stream: ${e.message}`); }
+  if (viewR() === r) syncAimLightsPanel();
+  log('INFO', `held ball: ${robotMeta(r).label} is now a controller. Hold it with its tail light facing you and press Set forward.`);
+  setTimeout(() => { if (held.on && held.robot === r && !held.calib) heldSetForward(); }, 600);   // zero it once the first samples are in
+  renderControllers(true); renderRobots(true);
+  return true;
+}
+async function heldStop(why) {
+  if (!held.on) return;
+  const r = held.robot, runner = heldRunner();
+  held.on = false; held.armed = false; held.vec = { x: 0, y: 0 };
+  if (runner) stopRobot(runner);
+  if (r && (r.primary ? sphero.connected : r.sphero.connected)) {
+    r.st.stab = held.prevStab;
+    if (held.rawOff) { try { await r.sphero.drive(0, r.st.lastHeading); } catch {} }   // a drive command brings its control system back
+    else { try { await r.sphero.setStabilization(held.prevStab); } catch (e) { log('ERR', `held ball: stabilisation: ${e.message}`); } }
+    try { r.st.backLed = held.prevBack; if (r.primary) applyBackLED(); else await r.sphero.setBackLED(held.prevBack); } catch (e) { log('ERR', `held ball: tail light: ${e.message}`); }
+    try { if (r.primary) { if (held.prevStreaming) await startStreaming(); else await stopStreaming(); } else await streamExtra(r); } catch (e) { log('ERR', `held ball: sensors: ${e.message}`); }
+    if (viewR() === r) syncAimLightsPanel();
+  }
+  held.robot = null;
+  log('INFO', `held ball: off${why ? ` (${why})` : ''}`);
+  renderControllers(true); renderRobots(true);
+}
+function heldSetForward() {
+  if (!held.on) return;
+  const s = held.robot.st.lastSample;
+  if (!(s.t && Date.now() - s.t < HELD.STALE_MS && 'pitch' in s)) { heldNote('No tilt readings from the held ball yet: try again in a moment.'); return; }
+  held.calib = { p: s.pitch, r: s.roll }; held.armed = true; held.fallAt = 0; held.vec = { x: 0, y: 0 }; held.raw = null;
+  const runner = heldRunner();
+  heldNote(runner ? `Tilt ${robotMeta(held.robot).label} to drive ${robotMeta(runner).label}. Level = stop.` : `Nothing to drive: connect the other robot, or pick one under Drives.`);
+  beep(880, 80);
+}
+function heldNote(t) { held.note = t; const el = $('#heldNote'); if (el) el.textContent = t; }
+function heldDisarm(why) {
+  if (!held.armed) return;
+  held.armed = false; held.vec = { x: 0, y: 0 };
+  const runner = heldRunner(); if (runner) stopRobot(runner);
+  heldNote(`${why}: ${runner ? robotMeta(runner).label + ' stopped. ' : ''}Press Set forward to carry on.`);
+  log('INFO', `held ball: ${why}`); beep(220, 200, 'square');
+  if (runner) padRumble('battery', runner);
+}
+/* every sample from the held ball */
+function heldSample(r, s) {
+  if (!held.on || r !== held.robot) return;
+  const now = performance.now(); held.lastAt = now;
+  if ('accX' in s) {
+    const g = Math.hypot(s.accX, s.accY, s.accZ);
+    if (g < HELD.FALL_G) { if (!held.fallAt) held.fallAt = now; else if (now - held.fallAt > HELD.FALL_MS) heldDisarm('Dropped'); }
+    else held.fallAt = 0;
+    if (g > HELD.JOLT_G) heldDisarm('A hard knock');
+  }
+  if (!held.armed || !held.calib || !('pitch' in s)) { held.vec = { x: 0, y: 0 }; return; }
+  const full = held.cfg.tilt, fx = held.cfg.fx ? -1 : 1, fy = held.cfg.fy ? -1 : 1;
+  // held with its tail light toward you: roll right = right; pitch down = tilting the far side away from you = forward (checked on a real Mini)
+  let x = clamp((s.roll - held.calib.r) / full, -1, 1) * fx, y = clamp((s.pitch - held.calib.p) / full, -1, 1) * fy;
+  // smoothing: a hand wobbles, and near level a small wobble swings the direction a lot (felt as twitchy left-right)
+  const a = 1 - clamp(held.cfg.smooth, 0, 0.9), raw = held.raw || { x: 0, y: 0 };
+  x = raw.x + a * (x - raw.x); y = raw.y + a * (y - raw.y); held.raw = { x, y };
+  const m = Math.hypot(x, y);
+  const dead = clamp(held.cfg.dead, 0.05, 0.5);
+  if (m < dead) x = y = 0; else { const k = Math.min(1, (m - dead) / (1 - dead)) / m; x *= k; y *= k; }
+  held.vec = { x, y };
+}
+setInterval(() => {   // safety: no fresh samples from the held ball, or a robot went away
+  if (!held.on) return;
+  const r = held.robot;
+  if (!(r.primary ? sphero.connected : r.sphero.connected)) { held.on = false; held.armed = false; held.robot = null; const run = heldRunner(); if (run) stopRobot(run); log('INFO', 'held ball: it disconnected'); renderControllers(true); return; }
+  if (held.armed && performance.now() - held.lastAt > HELD.STALE_MS) heldDisarm('Lost the held ball\'s signal');
+}, 100);
+function drawHeld() {
+  const c = $('#heldLive'); if (!c || !c.offsetParent) return;
+  const g = c.getContext('2d'), w = c.width, h = c.height, R = h / 2 - 3, cx = w / 2, cy = h / 2;
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = '#8888'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+  g.beginPath(); g.arc(cx, cy, R * held.cfg.dead, 0, 7); g.stroke();
+  const run = held.on ? heldRunner() : null;
+  g.fillStyle = held.on && held.armed ? (run ? robotColour(run) : '#888') : '#8886';
+  g.beginPath(); g.arc(cx + held.vec.x * R, cy + held.vec.y * R, 5, 0, 7); g.fill();
+}
+
 const led = { last: null, lastSendAt: 0, flashUntil: 0, flashRGB: [255, 0, 0] };
 const hexToRgb = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const rgbToHex = rgb => '#' + rgb.map(v => h2(clamp(Math.round(v), 0, 255))).join('');
@@ -2253,6 +2817,7 @@ function hsl(hDeg, s = 1, l = 0.5) {
 function ledFlash(rgb, ms = 250) { led.flashUntil = performance.now() + ms; led.flashRGB = rgb; ledTick(true); }
 function ledDesired(now) {
   if (typeof cam !== 'undefined' && cam.on && cam.tracking && cam.lockLed) return cam.ledRGB; // camera needs a steady colour
+  { const c = bumperLed(robots[0], now); if (c) return c; }                                       // B14: lives and hits during bumper cars
   if (now < led.flashUntil) return led.flashRGB;
   if ($('#ledBattery').checked && state.voltage && state.voltage < 3.6) {
     const k = 0.15 + 0.85 * (Math.sin(now / 280) + 1) / 2; return [255 * k, 110 * k, 0].map(Math.round);
@@ -3182,7 +3747,7 @@ async function runScript(codeOverride, who) {
   $('#scriptOut').innerHTML = ''; script.lines = []; let result = { ok: true, error: null };
   const ac = new AbortController(), signal = ac.signal;
   const check = () => { if (signal.aborted) throw signal.reason; };
-  const needBot = () => { check(); if (!sphero.connected) throw new Error('no robot connected'); };
+  const needBot = () => { check(); if (!sphero.connected) throw new Error('no robot connected'); if (isHeld(robots[0])) throw new Error('robot A is being held as a controller'); };
   const delay = ms => abortableDelay(Math.max(0, +ms || 0), signal);
   const api = {
     roll: async (heading, speed, ms) => { needBot(); autoDrive(speed, heading, true); if (ms !== undefined) { await delay(ms); autoDrive(0, heading, true); } },
@@ -4574,6 +5139,11 @@ function sightReport() {
     objectNote: 'x, y = where the middle of the object is on the floor (right for flat things like cards; for tall things the true spot is nearer nearEdgeToCamera)',
     fences: fences.list.map(f => ({ type: f.type, corners: f.pts.map(p => (u => ({ x: round1(u.x), y: round1(u.y) }))(rawToUser(p))) })),
     keepInView: viewGuardActive() ? 'on: the ball is stopped before it leaves the picture (dashed orange line)' : 'off',
+    robots: robots.filter(r => r.primary || r.sphero.connected).map(r => r.primary
+      ? { id: r.id, label: robotMeta(r).label, colour: robotColour(r), seenByCamera: camFresh(), x: me ? round1(me.x) : null, y: me ? round1(me.y) : null }
+      : { id: r.id, label: robotMeta(r).label, colour: robotColour(r), seenByCamera: false,
+          ownPosition: 'posX' in r.st.lastSample ? { x: round1(r.st.lastSample.posX), y: round1(r.st.lastSample.posY) } : null,
+          note: 'the camera tracks robot A only until two-colour tracking (B51); ownPosition is this robot\'s own estimate, not in map cm. You may still see it in the screenshot.' }),
   };
 }
 async function sightGoTo(target, speed, label) {
@@ -4599,8 +5169,9 @@ async function sightGoTo(target, speed, label) {
    ===================================================================== */
 const agent = { allowed: false, busy: false, calls: 0 };
 function renderAgent() {
-  const p = $('#agentPill'); p.classList.toggle('on', agent.allowed); p.classList.toggle('busy', agent.busy);
-  p.lastChild.textContent = agent.busy ? 'Claude is driving…' : agent.allowed ? 'Claude may control' : 'Allow Claude to control';
+  const busy = agent.busy || robots.some(r => !r.primary && r.st.auto);
+  const p = $('#agentPill'); p.classList.toggle('on', agent.allowed); p.classList.toggle('busy', busy);
+  p.lastChild.textContent = busy ? 'Claude is driving…' : agent.allowed ? 'Claude may control' : 'Allow Claude to control';
 }
 $('#agentAllow').onchange = e => {
   agent.allowed = e.target.checked; renderAgent();
@@ -4619,6 +5190,47 @@ async function agentRun(code, label) {
 }
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 const round1 = v => Math.round(v * 10) / 10;
+/* B13: Claude's calls take an optional robot: 'a', 'b', the robot's name ('Green'), or nothing for robot A */
+function agentRobot(which, mustBeConnected = true) {
+  if (which === undefined || which === null || which === '') return robots[0];
+  const w = String(which).trim().toLowerCase();
+  const r = robots.find(o => o.id === w || robotMeta(o).label.toLowerCase() === w);
+  if (!r) throw new Error(`No robot "${which}". Use ${robots.map(o => `'${o.id}' (${robotMeta(o).label})`).join(' or ')}; robots() lists them.`);
+  if (mustBeConnected && !(r.primary ? sphero.connected : r.sphero.connected)) throw new Error(`${robotMeta(r).label} isn't connected`);
+  return r;
+}
+const EXTRA_CALLS = 'status, getSensors, roll, spin, setColor, setTailLight, setForward and stop';
+/* calls that only robot A can do for now (the map, the autopilot, the camera and scripts are robot A's) */
+function agentOnlyA(which, what) {
+  const r = agentRobot(which, false);
+  if (!r.primary) throw new Error(`${what} works on robot A for now (the map, the autopilot and the camera follow robot A; two-colour tracking is backlog B51). On ${robotMeta(r).label} Claude can use ${EXTRA_CALLS}.`);
+}
+/* run something on an extra robot: STOP, Space, B, stop() or any manual input interrupts it */
+async function agentOnExtra(r, label, fn) {
+  needAgent();
+  if (r.st.auto) throw new Error(`Claude is already driving ${robotMeta(r).label}. Call stop('${r.id}') first.`);
+  const ac = new AbortController(); r.st.auto = { ac }; agent.calls++; renderAgent();
+  log('INFO', `Claude (${robotMeta(r).label}): ${label}`);
+  try { await fn(ac.signal); return { ok: true, robot: r.id }; }
+  catch (e) { if (ac.signal.aborted) return { ok: false, robot: r.id, error: 'stopped (STOP, or someone took over)' }; throw e; }
+  finally { if (r.st.auto && r.st.auto.ac === ac) r.st.auto = null; renderAgent(); }
+}
+function extraSend(r, speed, heading, signal) {
+  if (signal && signal.aborted) throw new Error('stopped');
+  if (!r.sphero.connected) throw new Error(`${robotMeta(r).label} disconnected`);
+  if (isHeld(r)) throw new Error(`${robotMeta(r).label} is being held as a controller`);
+  speed = clamp(Math.round(speed), 0, 255); heading = Math.round(((heading % 360) + 360) % 360);
+  robotSend(r, speed, heading); r.st.lastSent = { speed, heading }; r.st.lastHeading = heading;
+}
+function extraStatus(r) {
+  const s = r.st.lastSample, m = robotMeta(r);
+  return { allowed: agent.allowed, robotId: r.id, label: m.label, colour: robotColour(r), connected: r.sphero.connected, robot: r.sphero.device ? r.sphero.device.name : null,
+    batteryVolts: r.st.voltage, batteryPercent: r.st.voltage ? Math.round(clamp((r.st.voltage - 3.5) / 0.7, 0, 1) * 100) : null,
+    mode: r.st.auto ? 'claude' : 'manual', heading: r.st.lastHeading, speed: r.st.lastSent.speed, tailLight: r.st.backLed || 0, stabilisation: r.st.stab !== false, aiming: !!r.st.aiming,
+    position: 'posX' in s ? { x: round1(s.posX), y: round1(s.posY) } : null,
+    positionNote: 'the robot\'s own estimate in cm, from where it connected or was last set forward; the camera and map follow robot A only for now',
+    drivenBy: inputsFor(r) };
+}
 window.spheroAgent = {
   version: 1,
   help() {
@@ -4629,18 +5241,23 @@ window.spheroAgent = {
       'getMap() - obstacle map: bumps and driven path in cm, plus the robot position',
       'getLog(n=30) - last n lines of the packet log',
       'run(code) - run a script (same commands as the Script tab: roll, spin, delay, setColor, driveTo, driveShape, onCollision, log, ...). Resolves with { ok, error, output }',
-      'roll(heading, speed, ms) · spin(degrees, ms) · setColor(colour) · setTailLight(0-255)',
+      'roll(heading, speed, ms) · spin(degrees, ms) · setColor(colour) · setTailLight(0-255) · setForward()',
+      'TWO ROBOTS: every call takes an optional robot as its last argument: \'a\', \'b\' or the robot\'s name, e.g. roll(0, 80, 1000, \'b\'), status(\'Green\'). Nothing = robot A. On robot B: ' + EXTRA_CALLS + ' (ms defaults to 1000 for roll there); the map, autopilot, camera and scripts are robot A\'s for now. stop() stops every robot, stop(\'b\') only that one.',
       'driveTo(x, y, speed) · driveShape(name, sizeCm, speed) · explore(seconds)',
       'calibrate() - measure the start-up boost for this surface · getBoost()',
       'camera() - webcam tracking status, camera position and drift · calibrateCamera(sizeCm) · driveToPixel(x, y) · autoAim() · fences() (camera must be turned on by the user)',
       'DRIVING BY SIGHT (camera on + calibrated): look(seconds=60, floorZoom=false) opens a full-window annotated camera view and returns the ball, coloured objects and fences in map cm; take a screenshot to see it. lookClose() · objects() · goTo(x, y, speed) in map cm · goToObject(id, stopShortCm=auto, speed) · route([[x,y],...], speed)',
-      'robots() - every connected robot: id (a, b), name, colour, battery, position, which one the manual controls drive. Other calls act on robot A for now',
-      'controller() - the Xbox controller: connected, mode (arcade/racing/tank), turbo %, macros, trick score, camera director, curling aim',
-      'stop() - stop everything (always allowed)',
+      'robots() - every connected robot: id (a, b), name, colour, battery, position, which one the manual controls drive, whether Claude is driving it',
+      'controller() - the Xbox controllers: the first one\'s mode (arcade/racing/tank), turbo %, macros, trick score, camera director, curling aim; controllers: each one and the robot it drives; inputs: what the keys, on-screen pad and tilt drive',
+      'bindInput(source, robot) - choose what an input drives: source keys, touch, tilt or gp0, gp1…; robot auto (follows Drive this), off, or a robot id (a, b)',
+      'heldBall() - the held-ball controller (one Mini held in the hand steers the other): which ball is held, what it drives, whether it\'s armed, the tilt and steering',
+      'bumperCars() - the bumper cars game (two robots): running, each player\'s lives and wins, the last hits',
+      'stop(robot) - stop everything, or just that robot (always allowed)',
       'Needs the user to have connected the robot and ticked "Allow Claude to control".',
     ].join('\n');
   },
-  async status() {
+  async status(robot) {
+    const R = agentRobot(robot, false); if (!R.primary) return extraStatus(R);
     const r = robotMapPos();
     return {
       allowed: agent.allowed, connected: sphero.connected, robot: sphero.device?.name || null,
@@ -4648,24 +5265,57 @@ window.spheroAgent = {
       mode: state.mode || 'manual', busy: agent.busy || script.running, heading: state.lastHeading, speed: state.lastSent.speed,
       streaming: state.streaming, collisionDetection: state.collisionOn, mapPosition: r && { x: round1(r.x), y: round1(r.y) },
       bumps: map.hits.length, metresDriven: round1(map.driven / 100), headingOffsetDeg: Math.round(state.headingOffset), stabilisation: state.stab, ledMode: state.led.mode,
+      robotId: 'a', label: robotMeta(R).label, colour: robotColour(R), drivenBy: inputsFor(R),
+      otherRobots: robots.filter(o => !o.primary).map(o => ({ id: o.id, label: robotMeta(o).label, connected: o.sphero.connected })),
     };
   },
-  async getSensors() { const s = { ...state.lastSample }; for (const k in s) if (typeof s[k] === 'number' && k !== 't') s[k] = Math.round(s[k] * 1000) / 1000; s.ageMs = s.t ? Date.now() - s.t : null; return s; },
-  async getMap() {
+  async getSensors(robot) { const R = agentRobot(robot, false), s = { ...R.st.lastSample }; for (const k in s) if (typeof s[k] === 'number' && k !== 't') s[k] = Math.round(s[k] * 1000) / 1000; s.ageMs = s.t ? Date.now() - s.t : null; return s; },
+  async getMap(robot) {
+    agentOnlyA(robot, 'The obstacle map');
     const path = []; for (const p of map.trail) if (!path.length || dist(path[path.length - 1], p) >= 10) path.push({ x: round1(p.x), y: round1(p.y) });
     const r = robotMapPos();
     return { units: 'cm, y = forward from where mapping started', robot: r && { x: round1(r.x), y: round1(r.y), heading: state.lastHeading },
              bumps: map.hits.map(h => ({ x: round1(h.x), y: round1(h.y) })), path };
   },
   async getLog(n = 30) { return [...logEl.children].slice(-num(n, 30)).map(d => d.textContent).join('\n'); },
-  run: code => agentRun(String(code)),
-  roll: (h, s, ms) => agentRun(`await roll(${num(h)}, ${num(s, 60)}${ms === undefined ? '' : ', ' + num(ms)});`, `roll ${num(h)}° at ${num(s, 60)}`),
-  spin: (deg, ms) => agentRun(`await spin(${num(deg, 360)}, ${num(ms, 1000)});`),
-  setColor: c => agentRun(`await setColor(${JSON.stringify(String(c))});`),
-  setTailLight: v => agentRun(`await setTailLight(${num(v)});`),
-  driveTo: (x, y, sp) => agentRun(`await driveTo(${num(x)}, ${num(y)}, ${num(sp, 60)});`),
-  driveShape: (name, size, sp) => agentRun(`await driveShape(${JSON.stringify(String(name))}, ${num(size, 50)}, ${num(sp, 60)});`),
-  async explore(seconds = 60) {
+  run: async (code, robot) => { agentOnlyA(robot, 'Scripts (run)'); return agentRun(String(code)); },
+  async roll(h, s, ms, robot) {
+    const R = agentRobot(robot);
+    if (R.primary) return agentRun(`await roll(${num(h)}, ${num(s, 60)}${ms === undefined ? '' : ', ' + num(ms)});`, `roll ${num(h)}° at ${num(s, 60)}`);
+    const t = clamp(num(ms, 1000), 0, 30000);
+    return agentOnExtra(R, `roll ${num(h)}° at ${num(s, 60)} for ${t} ms`, async sig => {
+      try { extraSend(R, num(s, 60), num(h), sig); await abortableDelay(t, sig); } finally { if (R.sphero.connected) extraSend(R, 0, R.st.lastHeading); }
+    });
+  },
+  async spin(deg, ms, robot) {
+    const R = agentRobot(robot);
+    if (R.primary) return agentRun(`await spin(${num(deg, 360)}, ${num(ms, 1000)});`);
+    const d = num(deg, 360), t = clamp(num(ms, 1000), 60, 30000), steps = Math.max(1, Math.round(t / 60)), h0 = R.st.lastHeading;
+    return agentOnExtra(R, `spin ${d}° in ${t} ms`, async sig => { for (let i = 1; i <= steps; i++) { extraSend(R, 0, h0 + d * i / steps, sig); await abortableDelay(t / steps, sig); } });
+  },
+  async setColor(c, robot) {
+    const R = agentRobot(robot);
+    if (R.primary) return agentRun(`await setColor(${JSON.stringify(String(c))});`);
+    needAgent(); const hex = rgbToHex(parseColor(String(c)));
+    if (!setRobotColour(R, hex)) throw new Error(`that colour is too close to another robot's (each robot needs its own colour)`);
+    return Promise.resolve({ ok: true, robot: R.id, colour: robotColour(R) });
+  },
+  async setTailLight(v, robot) {
+    const R = agentRobot(robot);
+    if (R.primary) return agentRun(`await setTailLight(${num(v)});`);
+    needAgent(); R.st.backLed = clamp(Math.round(num(v)), 0, 255); R.sphero.setBackLED(R.st.backLed);
+    if (viewR() === R) syncAimLightsPanel();
+    return Promise.resolve({ ok: true, robot: R.id, tailLight: R.st.backLed });
+  },
+  async setForward(robot) {
+    needAgent(); const R = agentRobot(robot);
+    if (R.primary && state.mode) throw new Error(`robot A is busy (${MODE_NAMES[state.mode]}); call stop() first`);
+    await robotSetForward(R); return { ok: true, robot: R.id, note: 'the way it faces now is heading 0' };
+  },
+  driveTo: async (x, y, sp, robot) => { agentOnlyA(robot, 'driveTo (the autopilot)'); return agentRun(`await driveTo(${num(x)}, ${num(y)}, ${num(sp, 60)});`); },
+  driveShape: async (name, size, sp, robot) => { agentOnlyA(robot, 'driveShape (the autopilot)'); return agentRun(`await driveShape(${JSON.stringify(String(name))}, ${num(size, 50)}, ${num(sp, 60)});`); },
+  async explore(seconds = 60, robot) {
+    agentOnlyA(robot, 'explore');
     needAgent(); if (!sphero.connected) throw new Error('no robot connected');
     const ac = new AbortController(); takeControl('explore', ac); agent.busy = true; renderAgent();
     log('INFO', `Claude: explore for ${num(seconds, 60)} s`);
@@ -4683,7 +5333,7 @@ window.spheroAgent = {
              cameraPositionCm: c && map.origin ? (u => ({ x: round1(u.x), y: round1(u.y) }))(locToUser(c.x - map.origin.x, c.y - map.origin.y)) : null,
              driftCm: dr != null ? round1(dr) : null, fps: Math.round(cam.fps) };
   },
-  async driveToPixel(x, y, speed) { needAgent(); const r = pixelToRaw(num(x), num(y)); if (!r) throw new Error('camera not calibrated'); await driveToRaw(r, { speed: num(speed, +$('#pathSpeed').value) }); return { ok: true }; },
+  async driveToPixel(x, y, speed, robot) { agentOnlyA(robot, 'driveToPixel'); needAgent(); const r = pixelToRaw(num(x), num(y)); if (!r) throw new Error('camera not calibrated'); await driveToRaw(r, { speed: num(speed, +$('#pathSpeed').value) }); return { ok: true }; },
   async autoAim() { needAgent(); const ac = new AbortController(); takeControl('camcal', ac); agent.busy = true; renderAgent();
     try { return await autoAim(ac.signal); } catch (e) { return { ok: false, error: e.message }; } finally { releaseControl('camcal'); agent.busy = false; renderAgent(); } },
   async fences() { return fences.list.map(f => ({ type: f.type, corners: f.pts.length })); },
@@ -4701,8 +5351,9 @@ window.spheroAgent = {
   },
   async lookClose() { sightOpen(false); sight.targets = []; return 'closed'; },
   async objects() { if (!cam.on) throw new Error('camera off'); ensureMapOrigin(); sight.objects = sightScan(); return sightReport(); },
-  async goTo(x, y, speed) { needAgent(); return sightGoTo({ x: num(x), y: num(y) }, speed, `go to ${num(x)}, ${num(y)}`); },
-  async goToObject(id, stopShortCm, speed) {
+  async goTo(x, y, speed, robot) { agentOnlyA(robot, 'Driving by sight (goTo)'); needAgent(); return sightGoTo({ x: num(x), y: num(y) }, speed, `go to ${num(x)}, ${num(y)}`); },
+  async goToObject(id, stopShortCm, speed, robot) {
+    agentOnlyA(robot, 'Driving by sight (goToObject)');
     needAgent(); sight.objects = sightScan(); const o = sight.objects.find(k => k.id === num(id));
     if (!o || !o.floor) throw new Error(`object ${id} not seen now. Call objects() or look() again; the numbers can change.`);
     const me = robotMapPos(); if (!me) throw new Error('No position data yet.');
@@ -4710,7 +5361,8 @@ window.spheroAgent = {
     const dx = o.floor.x - me.x, dy = o.floor.y - me.y, d = Math.hypot(dx, dy), k = Math.max(0, d - short) / (d || 1);
     return { object: { id: o.id, colour: o.colour, x: round1(o.floor.x), y: round1(o.floor.y) }, stopShortCm: round1(short), ...(await sightGoTo({ x: me.x + dx * k, y: me.y + dy * k }, speed, `go to the ${o.colour} object (${round1(short)} cm short of its middle)`)) };
   },
-  async route(points, speed) {
+  async route(points, speed, robot) {
+    agentOnlyA(robot, 'Driving by sight (route)');
     needAgent(); if (!camReady()) throw new Error('The camera is off or not calibrated.');
     if (!Array.isArray(points) || !points.length) throw new Error('route needs [[x,y], ...] in map cm');
     ensureMapOrigin(); const me = robotMapPos(); if (!me) throw new Error('No position data yet.');
@@ -4740,20 +5392,44 @@ window.spheroAgent = {
     try { return await curlThrow(cg.curl.turn, num(heading), num(power, 100)); } finally { agent.busy = false; renderAgent(); }
   },
   async robots() {
-    return robots.map(r => { const m = robotMeta(r), s = r.st.lastSample; return { id: r.id, label: m.label, colour: m.colour, device: r.sphero.device ? r.sphero.device.name : null,
+    return robots.map(r => { const m = robotMeta(r), s = r.st.lastSample; return { id: r.id, label: m.label, colour: robotColour(r), claudeDriving: r.primary ? !!(agent.busy && state.mode) : !!r.st.auto, device: r.sphero.device ? r.sphero.device.name : null,
       connected: r.sphero.connected, primary: r.primary, driving: driveTarget() === r, showingDetails: viewR() === r,
       batteryPercent: r.st.voltage ? Math.round(clamp((r.st.voltage - 3.5) / 0.7, 0, 1) * 100) : null,
       position: 'posX' in s ? { x: round1(s.posX), y: round1(s.posY) } : null }; });
   },
   async controller() {
-    const m = ctl.macro;
-    return { connected: !!ctl.id, name: ctl.id, mode: ctl.mode, precision: ctl.precision, turbo: Math.round(ctl.turbo.level * 100), tank: ctl.tank.active,
+    const m = ctl.macro, f = firstPad() || { mode: null, precision: false, turbo: { level: 0 }, tank: {} };
+    return { connected: !!ctl.id, name: ctl.id, mode: f.mode, precision: f.precision, turbo: Math.round(f.turbo.level * 100), tank: !!f.tank.active,
+      controllers: [...ctl.pads.values()].sort((a, b) => a.n - b.n).map(pc => ({ n: pc.n, name: pc.id, drives: pc.robot ? pc.robot.id : null, binding: bindOf(pc.src), mode: pc.mode, turbo: Math.round(pc.turbo.level * 100), tank: pc.tank.active })),
+      inputs: { keys: bindOf('keys'), touch: bindOf('touch'), tilt: bindOf('tilt') },
       macros: { left: m.slots.L.length > 1 ? +(m.slots.L[m.slots.L.length - 1].t / 1000).toFixed(1) : null, right: m.slots.R.length > 1 ? +(m.slots.R[m.slots.R.length - 1].t / 1000).toFixed(1) : null, recording: m.rec, playing: m.playing },
       tricks: { on: ctl.trick.on, score: ctl.trick.score, best: ctl.trick.best }, rumble: ctl.rumbleOn && !!(ctl.gp && ctl.gp.vibrationActuator),
       director: { on: director.on, zoom: +director.zoom.toFixed(2), pan: [Math.round(director.px), Math.round(director.py)] },
       curlingAim: cg.curl.padAim ? { heading: Math.round(cg.curl.padAim.heading), power: cg.curl.padAim.power } : null };
   },
-  async stop() { stopDrive(); return 'stopped'; },
+  async bindInput(source, robot) {
+    needAgent();
+    const src = String(source), b = String(robot || 'auto').toLowerCase();
+    if (!['keys', 'touch', 'tilt'].includes(src) && !/^gp\d+$/.test(src)) throw new Error('source must be keys, touch, tilt or gp0, gp1… (see controller().controllers)');
+    if (b !== 'auto' && b !== 'off' && !robotById(b)) throw new Error('robot must be auto, off or a robot id (a, b)');
+    setBind(src, b); return { source: src, drives: srcRobot(src) ? srcRobot(src).id : null };
+  },
+  async heldBall() {
+    const run = held.on ? srcRobot('held') : null, s = held.on ? held.robot.st.lastSample : {};
+    return { on: held.on, holding: held.on ? held.robot.id : null, drives: run ? run.id : null, armed: held.armed, note: held.note,
+      steer: { x: round1(held.vec.x), y: round1(held.vec.y) }, tilt: held.on && held.calib && 'pitch' in s ? { forwardDeg: round1(held.calib.p - s.pitch), rightDeg: round1(s.roll - held.calib.r) } : null,
+      fullSpeedAtDeg: held.cfg.tilt, smoothing: held.cfg.smooth, deadZoneDeg: round1(held.cfg.dead * held.cfg.tilt) };
+  },
+  async bumperCars() {
+    return { running: bumper.running, countdown: bumper.running && performance.now() < bumper.liveAt, players: bumper.players.map(r => ({ id: r.id, label: bcLabel(r), lives: bumper.lives[r.id], wins: bumper.wins[r.id] || 0 })),
+      winner: bumper.winner ? bumper.winner.id : null, hits: bumper.hits.map(h => h.text) };
+  },
+  async stop(robot) {
+    if (robot === undefined || robot === null || robot === '') { stopDrive(); return 'stopped'; }
+    const R = agentRobot(robot, false);
+    if (R.primary) { if (state.mode) stopAuto('stopped by Claude'); stopRobot(R); } else stopRobot(R);
+    renderAgent(); return `stopped ${robotMeta(R).label}`;
+  },
 };
 
 /* ---------- floating, draggable panels ---------- */

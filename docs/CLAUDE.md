@@ -23,14 +23,20 @@ automation that can run JavaScript in the page can use it too.
 
 Every call returns a Promise. `spheroAgent.help()` lists everything in the page itself.
 
+**Two robots:** every call takes an optional robot as its **last argument**: `'a'`, `'b'` or the robot's name (`'Green'`). Leave it out for robot A. For example `roll(0, 80, 1000, 'b')`, `status('Green')`, `stop('b')`.
+- On robot B, Claude can use `status`, `getSensors`, `roll`, `spin`, `setColor`, `setTailLight`, `setForward` and `stop`. `roll`'s `ms` defaults to 1000 there.
+- The map, the autopilot (`driveTo`, `driveShape`, `explore`), the camera (`goTo`, `goToObject`, `route`, `driveToPixel`), curling and scripts (`run`) are robot A's for now; naming robot B gives an error that says so.
+- Claude can drive A and B at the same time (e.g. two `roll` calls together). STOP, Space, any controller's B, or driving robot B by hand interrupts Claude on it.
+- `look()` lists both robots under `robots`. The camera only tracks robot A until two-colour tracking (B51), so robot B comes with its own position estimate instead.
+
 | Call | What it does |
 |---|---|
-| `status()` | Connection, battery, heading, position, mode, and whether control is allowed |
-| `getSensors()` | Latest sensor sample: pitch, roll, yaw, acceleration, gyro, `posX`/`posY` (cm), velocity |
+| `status(robot)` | Connection, battery, heading, position, mode, and whether control is allowed. For robot B: its own position estimate, colour, tail light, stabilisation, and what drives it |
+| `getSensors(robot)` | Latest sensor sample: pitch, roll, yaw, acceleration, gyro, `posX`/`posY` (cm), velocity |
 | `getMap()` | Obstacle map: bumps and the driven path in cm, plus the robot's position |
 | `getLog(n)` | The last *n* lines of the packet log |
 | `run(code)` | Runs a script, with the same commands as the Script tab → `{ ok, error, output }` |
-| `roll(heading, speed, ms)` · `spin(deg, ms)` · `setColor(c)` · `setTailLight(0–255)` | Simple moves and lights |
+| `roll(heading, speed, ms, robot)` · `spin(deg, ms, robot)` · `setColor(c, robot)` · `setTailLight(0–255, robot)` · `setForward(robot)` | Simple moves and lights, on either robot. `setForward` makes the way the robot faces heading 0. Colours stay exclusive: a colour too close to the other robot's is refused |
 | `driveTo(x, y, speed)` · `driveShape(name, sizeCm, speed)` | Autopilot moves (shapes: square, triangle, circle, figure8, star, zigzag) |
 | `explore(seconds)` | Bounce around and map what it hits |
 | `calibrate()` · `getBoost()` | Measure the start-up boost for this floor, and read it |
@@ -43,10 +49,13 @@ Every call returns a Promise. `spheroAgent.help()` lists everything in the page 
 | `goTo(x, y, speed)` | Drive to a floor point, in map cm → `{ arrived, missCm }` |
 | `goToObject(id, stopShortCm, speed)` | Drive up to an object seen by the camera |
 | `route([[x, y], …], speed)` | Follow a path through floor points |
+| `heldBall()` | The held-ball controller: which ball is held, what it drives, whether it's armed (a drop disarms it), its tilt in degrees and the steering it gives |
+| `bumperCars()` | The bumper cars game: running, countdown, each player's lives and wins, the winner, the last hits |
 | `curling()` · `curlThrow(heading, power)` | Curling: the game state, whose turn it is and the throw history; take Claude's throw (power 50–230) |
-| `robots()` | Every connected robot: id (`a`, `b`), name, colour, battery, position, and which one the manual controls drive. All other calls act on robot A for now. |
-| `controller()` | The Xbox controller: connected, mode (arcade, racing, tank), turbo %, macros, trick score, camera director (zoom, pan), curling aim and power |
-| `stop()` | Stop everything (always allowed) |
+| `robots()` | Every connected robot: id (`a`, `b`), name, colour, battery, position, which one the manual controls drive, and whether Claude is driving it |
+| `controller()` | The Xbox controllers: the first one's mode (arcade, racing, tank), turbo %, macros, trick score, camera director (zoom, pan), curling aim and power; `controllers` (each one, its mode and the robot it drives) and `inputs` (what the keys, on-screen pad and tilt drive) |
+| `bindInput(source, robot)` | Choose what an input drives. `source`: `keys`, `touch`, `tilt` or `gp0`, `gp1`…; `robot`: `auto` (follows Drive this), `off`, or a robot id (`a`, `b`). Needs Allow. |
+| `stop(robot)` | Stop everything, or only the named robot (always allowed) |
 
 ### Coordinates
 

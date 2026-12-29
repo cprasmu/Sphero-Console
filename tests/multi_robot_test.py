@@ -233,6 +233,7 @@ async def main(args):
               and (await js("__bots[1].leds.slice(-1)[0]")) == '0,14,255,255,0')
 
         # --- disconnect / reconnect ---
+        await js('__bots[0].x = -100; __bots[0].y = -100')   # clear of the simulator's box
         await (await row('b')).locator('.rbDisc').click()
         await wait(600)
         rs = await ev('spheroAgent.robots()')

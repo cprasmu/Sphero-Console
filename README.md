@@ -34,10 +34,15 @@ Connect a second Mini with **Connect another** (top right). The **Robots** card 
 - **Tab** swaps which robot the keys and pad drive (the panels follow if they were showing the robot you drove); **Space** is still STOP for every robot
 - Aiming a robot never locks it: steering it, or moving the panels to the other robot, ends the aiming
 - **Identify**: flashes its lights
+- The **Controllers** card lists each Xbox controller, the keyboard, the on-screen pad and phone tilt. Choose what each one drives: the robot picked with Drive this, a particular robot, or nothing. Two controllers and two robots pair up by themselves (controller 1 → robot A, controller 2 → the other), each with its own mode and turbo. Each controller has a live view of its sticks and a Rumble test button
 - **Set forward**
 - Disconnect / Reconnect
 
-**STOP**, Space and the controller's B stop **both** robots. The autopilot, map, camera, games, scripts and Claude still work on the first robot (A). Two-player games and two-robot camera tracking come next (see [the backlog](docs/2027_NP_Backlog.md)).
+**STOP**, Space and the controller's B stop **both** robots. The autopilot, map, camera, games and scripts still work on the first robot (A); Claude can roll, spin, light and stop either robot. More two-player games and two-robot camera tracking come next (see [the backlog](docs/2027_NP_Backlog.md)).
+
+**Held ball:** in the Controllers card, pick **Hold Green** (or Blue), hold that ball with its tail light facing you and press **Set forward**. Tilting it then drives the other ball; level means stop. Its motors are off while you hold it, and dropping it stops the other ball.
+
+**Bumper cars** (the Bumper cars tab, no camera needed): ram the other ball. Each ball's light shows its lives, bright when full and blinking on the last one. The faster ball wins a bump and the slower one loses a life; head-on at the same speed, both do. A hit only counts when both balls feel it, so walls don't count. Last ball with lives wins. With one controller, the **Keys → 1st robot, controller → 2nd** button sets up two players.
 
 ### Camera games
 
@@ -54,6 +59,8 @@ The page has a small control API, `window.spheroAgent`. With the [Claude in Chro
 
 ![What Claude sees](docs/images/claude-view.jpg)
 
+With two robots, Claude can drive both (and both at once) by naming the robot in each call; the camera-based driving stays with robot A for now.
+
 Nothing happens until you tick **Allow Claude to control**. **STOP**, the Space bar, or touching the drive pad always takes control back. See [docs/CLAUDE.md](docs/CLAUDE.md) for the API, and [`skill/`](skill/) for a ready-made Claude skill.
 
 ### Xbox controller
@@ -66,7 +73,7 @@ Nothing happens until you tick **Allow Claude to control**. **STOP**, the Space 
 |---|---|
 | **Left stick** | Drive. In Arcade, point the way to go; in Racing, steer; in Tank, the left motor. |
 | **RT / LT** | Racing: throttle and brake. Keep holding LT when stopped to reverse. |
-| **Right stick** | Turn on the spot (in Tank, the right motor). Click it to set forward. |
+| **Right stick** | Aim: turn the ball on the spot until the tail light faces you, then let go. Like the Sphero app, that way becomes forward. Clicking it sets forward straight away. (In Tank, the right motor.) |
 | **B** | STOP, always |
 | **LB** | Precision (hold) |
 | **RB** | Turbo |
@@ -143,6 +150,10 @@ python3 tests/smoke_test.py                # add --headed to watch, --screenshot
 python3 tests/gamepad_test.py              # the Xbox controller features
 python3 tests/gamepad_camera_test.py       # controller + camera: camera director, curling throws
 python3 tests/multi_robot_test.py          # two robots in one page
+python3 tests/controllers_test.py          # two controllers, the Controllers card
+python3 tests/agent_robots_test.py         # Claude driving either robot
+python3 tests/bumper_test.py               # bumper cars
+python3 tests/held_ball_test.py            # the held ball steers the other
 ```
 
 To run the same test on GitHub for every push, move `ci/tests.yml` to `.github/workflows/tests.yml`.

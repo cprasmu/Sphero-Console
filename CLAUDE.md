@@ -59,12 +59,13 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
        - A confirm (`PAD_CONFIRM`: the open Play tab's main button)
        - X colour, D-pad ▲▼ speed, ◀▶ macros, View + ◀▶ record, View mode, Menu help
        - RB turbo, R3 set forward, LT quick-tap spin
-     - **Arcade** sets `state.pad` (the vector path).
-     - **Racing**, turbo, spins and right-stick aim set `state.padCmd = { speed, heading, manual, at }`. `driveTick()` uses it instead of the vector and ignores it after 250 ms, so a hidden tab never keeps driving.
+     - Each controller is a `pc` in `ctl.pads` (by `gamepad.index`; see "Input layer" below). **Arcade** sets `pc.vec` (the vector path).
+     - Right-stick aim (arcade) ends 900 ms after the stick is let go, or as soon as the left stick moves; then it calls `robotSetForward()`, like the Sphero app. Steering a robot that's aiming with the Aim slider does the same (`driveRobot`).
+     - **Racing**, turbo, spins and right-stick aim set `pc.cmd = { speed, heading, manual, at }`. `driveRobot()` uses it instead of the vector and ignores it after 250 ms, so a hidden tab never keeps driving.
      - **Tank** sends `sphero.rawMotors` (see the safety exception above).
-     - `padRumble(kind)` plays short `dual-rumble` effects. The hooks are collision, fences, coins, laps and best laps, off-track, and low battery.
+     - `padRumble(kind, target)` plays short `dual-rumble` effects on a controller, on the controllers driving a robot (robot A by default), or `'all'`. The hooks are collision, fences, coins, laps and best laps, off-track, and low battery.
      - Macros are two slots (`ctl.macro.slots.L/R`, stored as `pad.macros`) captured in `driveTick` and `stopDrive`.
-     - The Controllers UI is in the Drive card (`#padName`, `#padRow`, `#padStatus`). The help overlay is `#padHelp`.
+     - The first controller's row is in the Drive card (`#padName`, `#padRow`, `#padStatus`); every controller is in the Controllers card (`#ctlCard`). The help overlay is `#padHelp`.
      - **Camera director (B10):** `director` (`on`, `zoom`, `px`/`py` pan in video pixels). `directorApply(view, w, h, vw, vh)` is applied after each camera view's own fit/zoom in `camDraw` (stored as `cam.view`, also used by `camViewToVideo`), `cgDraw` (`cg.view`) and `sightTick` (`sight.view`). While it's on, the right stick pans, D-pad ▲▼ zooms and R3 resets, instead of aim, speed and set forward. It's not available in Tank mode.
      - **Curling (B11):** `padCurlTurn()` is true on a human's turn. Then `cg.curl.padAim = { heading, power, chargeAt }`: the right stick turns the aim, holding A sweeps the power 50 → 230 → 50 every 1.6 s (with `padRumbleLevel(f)`), and releasing A calls `curlThrow`. `curlDraw` draws the aim arrow. `padConfirm` never stops a running camera game.
      - `spheroAgent.controller()` reports its state, including `director` and `curlingAim`.
@@ -89,7 +90,9 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
    - `autoAim()`.
 8. **Camera games:** the `cg` object; coin collector, race track (gates, laps, ghost, autopilot lap), follow me (`cgFindBlob` on a second hue), and curling (`cg.curl`, `curlThrow`, `curlStartGame`, `CURL_BURST = 1300` ms, `curlPower(len) = 50 + 1.6 × drag cm`). Also `cgDraw` and `cgTick`.
 9. **Claude drives by sight:** `sight`, `sightScan` (coloured objects), `sightTick` (the full-window "What Claude sees" overlay with a floor grid), `sightReport`, `sightGoTo`, `userToRaw`, `mapToPixel`, `pixelToMap`.
-10. **Remote control by Claude:** `window.spheroAgent`. Its `help()` text lists every call. Then floating panels, tabs, the main render loop `frame()` (it calls `cgTick` and `sightTick`), and PWA registration.
+10. **Remote control by Claude:** `window.spheroAgent`. Its `help()` text lists every call.
+   - **Robot parameter (B13):** calls take an optional last argument resolved by `agentRobot(which)` (`'a'`, `'b'` or a name; nothing = robot A). `agentOnlyA(which, what)` guards the calls that are robot A's (map, autopilot, camera, curling, `run`).
+   - On extra robots, `agentOnExtra(r, label, fn)` sets `r.st.auto = { ac }` while Claude drives; `extraSend()` sends through `robotSend`. `stopExtraRobots()`, `stopRobot(r)` and manual input in `driveRobot()` abort it. `extraStatus(r)` is `status('b')`. `sightReport()` adds `robots` for `look()`. Then floating panels, tabs, the main render loop `frame()` (it calls `cgTick` and `sightTick`), and PWA registration.
 
 Top-level `function` declarations are globals. They can be hot-patched in a running page with `(0, eval)(source)`. `const` bindings can't be.
 
@@ -100,6 +103,16 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
   - **Extra robots** (`makeExtraRobot`) have their own `Sphero` instance and a small state (`newRobotState()`: `lastSample`, `lastSent`, `lastReq`, `lastHeading`, `headingOffset`, `voltage`, boost timing).
   - Their sensors are described under "Details panels" below.
 - **Details panels:** `viewR()` is the robot shown in the Power, Device, Sensor stream, 3D, Collision and Link health panels (`viewRobotId`, set with **Show details** / `selectViewRobot`, which clears the charts and ends aiming on the robot it leaves).
+- **Input layer (B48):** every input is a source: `keys`, `touch` (on-screen pad), `tilt`, and `gp0`, `gp1`… (one per controller).
+  - `bindOf(src)` is `'auto'` (follows `driveTarget()`), a robot id, or `'off'`; `srcRobot(src)` resolves it (null if that robot isn't connected). `setBind(src, b)` saves to `inputs.bind`; `autoPair()` pairs two controllers with two robots once per visit without saving.
+  - `ctl.pads` holds one `pc` per controller (`newPad`): its own `mode`, `turbo`, `racing`, `tank`, aim, spin, `vec`, `cmd`, `hold` and `robot`. Shared: rumble on/off, macros (robot A's), trick score, the camera director, the toast. `firstPad()` drives the Drive card's controller row.
+  - Only `mapping === 'standard'` gamepads become controllers; others (the 3Dconnexion SpaceMouse receiver shows up as a 6-axis, 2-button gamepad) go in `ctl.ignored` and are listed in the card.
+  - `pollGamepad()` reads every pad each frame and calls `pollPad(pc, gp)`. `driveTick()` calls `driveRobot(r)` for every robot; a robot with no input bound to it is left alone.
+  - After `stopDrive()`, `pc.hold` keeps a controller from restarting its robot until its sticks and triggers are let go.
+  - The Controllers card: `renderControllers()`, `drawControllers()` (live sticks, triggers, A B X Y, turbo). `inputsFor(r)` feeds the Robots card's "driven by".
+- **Held ball (B41):** `held` (declared early, next to `sendDrive`) and `isHeld(r)`. `heldStart(r)` turns stabilisation off, the tail light on and streams `heldGroups()` (attitude + accelerometer) every 50 ms via `streamHeld()`; `streamExtra()`/`startStreaming()` keep that stream while it's held. `heldSample()` (called from both sensor handlers) turns tilt into `held.vec` (`held.cfg`; x = roll − r0, y = pitch − p0, checked on a real Mini held tail light toward you: the Tilt game's pitch sign is the opposite), smoothed by an EMA (`held.cfg.smooth`, default 0.6, `held.raw`) before the dead zone (`held.cfg.dead`, a fraction of full tilt, default 0.22), and disarms on free fall (< 0.35 g for 80 ms) or a jolt (> 4 g); a 100 ms timer disarms on a stale stream. `srcRobot('held')` is "the other ball" for `auto`, and no source ever resolves to the held ball; `sendDrive`, `robotSend`, `padTank`, `extraSend` and scripts' `needBot` refuse to drive it. `heldStop()` restores everything. Each set-up step has its own try: the real SM-9434 answers `16:0c` (stabilisation) with ERR 2, so `heldStart` falls back to `rawMotors(0, 0)` (`held.rawOff`) and `heldStop` sends `drive(0)` to bring the control system back. The mock refuses it too with `__bots[i].noStab = true`.
+- **Header:** `renderHeader()` lists every connected robot; Sleep and Disconnect loop over `liveRobots()`.
+- **Bumper cars (B14):** `bumper` state; `bumperCollision(r, d)` is called from both robots' collision handlers and pairs them within `BC.PAIR_MS`; `bumperHit()` judges by `bcSpeed()` (max measured speed in the 600 ms before, from `bumper.hist`; falls back to the commanded speed). `bumperLed(r, now)` is the game's colour: robot A's goes through `ledDesired()`, extra robots get it from the game's 100 ms loop. `bumperEnd()` flashes the winner, then `bumperRestoreLeds()`.
 - **Keys:** Space = `stopDrive()` (every robot); Tab = `swapDriveRobot()` (only with two robots connected, otherwise normal focus). `endAiming(r)` clears `st.aiming`; `driveTick` calls it when you steer an aiming robot.
   - `showSample()` feeds the value table, charts, recording and 3D view. `showPower()` feeds the Power panel.
   - `readInfo()`, `renderStats()` and `drawOrientation()` read `viewR()`. Robot A's map, fusion and autopilot side effects stay in `onSensorPacket()`.
@@ -115,7 +128,7 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 - **Safety:** `stopDrive()` stops every robot (`stopExtraRobots`).
 - **Names and colours** are stored per device id in `robots.meta`. `renderRobots()` draws the Robots card (`#robotList`) and the "driving" badge (`#driveRobot`).
 - **Connecting:** `Sphero.request(taken)` refuses a device already connected in the page. `MAX_ROBOTS = 2` for now.
-- **Next steps:** B48 (bind each input source to a robot), B51 (two-colour camera tracking), B13 (a robot parameter on every `spheroAgent` call).
+- **Next steps:** B51 (two-colour camera tracking), then camera driving for robot B. B48 (input layer) and B13 (robot parameter) are done.
 
 ## Coordinate frames (the source of most bugs)
 
@@ -130,9 +143,13 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 ```bash
 pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
-python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
+python3 tests/gamepad_test.py          # 19 checks for the Xbox controller (B01-B09), about 1 minute
 python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
 python3 tests/multi_robot_test.py      # 20 checks for two robots in one page (B47), about 1 minute
+python3 tests/controllers_test.py      # 11 checks for the input layer and two controllers (B48), about 1 minute
+python3 tests/agent_robots_test.py     # 8 checks for Claude's robot parameter (B13), about 1 minute
+python3 tests/bumper_test.py           # 10 checks for bumper cars (B14), about 1 minute
+python3 tests/held_ball_test.py        # 11 checks for the held ball, header, Sleep and Disconnect (B41), about 1 minute
 ```
 
 How the simulator works:
@@ -140,6 +157,7 @@ How the simulator works:
   - Start the ball at `__bot.x = -45; __bot.y = -15` (world cm). There's a box obstacle at x 20–60 / y 40–80.
   - Walls default to x −90…130 / y −70…150; widen them with `window.__walls = [xMin, xMax, yMin, yMax]` before the mock loads.
   - `__bot.hOff` scrambles the robot's heading, for testing auto-aim.
+- **Bumping:** the two fake robots are 4.5 cm balls: a robot can't drive through the other; bumping gives both a collision packet (speed byte set) and knocks the other back 3 cm. `__collide(i, speed)` sends a lone collision (like a wall). Only connected robots bump.
 - **Two robots:** `mock_bluetooth.js` has two fake robots. The first `requestDevice()` gives A (`__bot`, which is also `__bots[0]`), the next gives B (`__bots[1]`). Set `window.__pick = 0` to make the chooser return robot A again.
 - **`mock_gamepad.js`:** a fake Xbox controller. Call `__pad.connect()`, `__pad.set('A', 1)`, `await __pad.tap('RB')`, `__pad.stick('L', x, y)`; rumbles are recorded in `__pad.pad.effects`. The fake robot also understands raw motors (tank-style physics). Keep the ball away from the box obstacle when a test needs it to move.
 - **`mock_camera.js`:** a canvas webcam that draws the ball in perspective, plus decoys. `window.__toy = { x, y }` adds a green card, and `__camProj(x, y)` gives its pixel.

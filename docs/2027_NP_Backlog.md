@@ -36,8 +36,8 @@ The ideas in [IDEAS-TWO-ROBOTS.md](IDEAS-TWO-ROBOTS.md) and [IDEAS-XBOX-CONTROLL
 | B10 | Camera director | Right stick pans and zooms the camera view; click resets | S | 🎮 📷 | — | In review (branch `feature/xbox-controller-B10-B11`) |
 | B11 | Curling: charge and throw | Hold A to charge (rumble builds), let go to throw; aim with the right stick | S | 🎮 📷 | — | In review (branch `feature/xbox-controller-B10-B11`) |
 | B12 | Learn my moves | Name a recorded macro so Claude can use it ("do the wiggle") | S | 🤖 | B08 | To do |
-| B13 | Claude API: robot parameter | Every `spheroAgent` call takes an optional robot; `look()` reports both balls | S | ⚪⚪ 🤖 | B47 | To do |
-| B14 | Bumper cars | Lives on each ball's LED; a hard hit takes a life; collision data shows who hit whom | S | ⚪⚪ | B47 | To do |
+| B13 | Claude API: robot parameter | Every `spheroAgent` call takes an optional robot; `look()` reports both balls | S | ⚪⚪ 🤖 | B47 | In review (branch `feature/agent-robots-B13`; camera calls stay robot A's until B51) |
+| B14 | Bumper cars | Lives on each ball's LED; a hard hit takes a life; collision data shows who hit whom | S | ⚪⚪ | B47 | In review (branch `feature/bumper-cars-B14`) |
 | B15 | Hot potato | A "bomb" timer on one ball's LED passes over on a collision; holder at zero loses | S | ⚪⚪ | B47 | To do |
 | B16 | Relay | One ball drives to a post-it "baton", then the other starts from there | S | ⚪⚪ | B47 | To do |
 | B17 | Light shows | Two balls as two "pixels": colour sweeps, police lights, music volume | S | ⚪⚪ | B47 | To do |
@@ -64,14 +64,14 @@ The ideas in [IDEAS-TWO-ROBOTS.md](IDEAS-TWO-ROBOTS.md) and [IDEAS-XBOX-CONTROLL
 | B38 | Accessibility / one-button mode | Xbox Adaptive Controller support; one button means "go" while steering is automatic | S–M | 🎮 | — | To do |
 | B39 | Coach | After a curling end or a race, Claude reviews the recorded history and suggests better lines and power | S–M | 🤖 | — | To do |
 | B40 | Treasure hunt master | Claude hides "treasure" at a spot it saw in the picture and gives clues | S–M | 🤖 📷 | — | To do |
-| B41 | **Held ball: tilt to drive** | Hold one Mini (stabilisation off, fast attitude stream) to steer the other; set forward; stop if dropped | S–M | ⚪⚪ ✋ | B47 | To do |
+| B41 | **Held ball: tilt to drive** | Hold one Mini (stabilisation off, fast attitude stream) to steer the other; set forward; stop if dropped | S–M | ⚪⚪ ✋ | B47 | In review (branch `feature/held-ball-B41`) |
 | B42 | Keep-apart guard | Each ball is a moving keep-out fence for the other, unless a game wants contact | S–M | ⚪⚪ | B47 (B51 for camera) | To do |
 | B43 | Follow the leader | Drive one ball; the other follows its path a fixed distance behind | S–M | ⚪⚪ | B47 (B51 better) | To do |
 | B44 | Collision physics | Run the balls together at known speeds; compare both accelerometers' jolts | S–M | ⚪⚪ | B47 | To do |
 | B45 | Side-by-side race | Race the track with both balls; positions, laps, boost-pad post-its | S–M | ⚪⚪ 📷 | B51 | To do |
 | B46 | Tag | "It" passes on touch (camera + both collisions); heartbeat rumble for the chaser | S–M | ⚪⚪ 📷 | B51 | To do |
 | B47 | **Multi-robot core** | One object per robot (connection, sensors, position, heading, boost); two Connect clicks; names and colours | M | ⚪⚪ | — | In review (branch `feature/multi-robot-B47`) |
-| B48 | **Input layer + Controllers panel** | Every input (keys, pad, each gamepad, tilt, held ball, SpaceMouse) is a source bound to a robot; panel with live sticks, assignment, rumble test | M | 🎮 | — | To do |
+| B48 | **Input layer + Controllers panel** | Every input (keys, pad, each gamepad, tilt, held ball, SpaceMouse) is a source bound to a robot; panel with live sticks, assignment, rumble test | M | 🎮 | — | In review (branch `feature/input-layer-B48`; the held ball and SpaceMouse join when they're built) |
 | B49 | Sofa mode | Everything works from the controller (D-pad menus, full screen), ready to cast to a TV | M | 🎮 | — | To do |
 | B50 | Y = "Claude, help" | Claude parks, returns to start or lines up a throw, then hands back control | M | 🎮 🤖 📷 | — | To do |
 | B51 | **Two-colour camera tracking** | Track two LED colours at once; a calibration (or calibration + auto-aim) per robot | M | ⚪⚪ 📷 | B47 | To do |
