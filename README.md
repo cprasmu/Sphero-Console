@@ -8,7 +8,7 @@
 
 ## What it does
 
-- **Drive:** an on-screen pad, W A S D keys, a gamepad, or by tilting a phone. Aim the robot, set the LED colours, and make the light react to bumps and low battery.
+- **Drive:** an on-screen pad, W A S D keys, an **Xbox controller** (Arcade, Racing and Tank modes, turbo, precision, macros, drift tricks, rumble), or by tilting a phone. Aim the robot, set the LED colours, and make the light react to bumps and low battery.
 - **Diagnose:** battery voltage and charge, firmware and device details, link health, live sensor charts (attitude, accelerometer, gyroscope, battery), a 3D orientation view, CSV recording and a raw packet console.
 - **Play:**
   - **Autopilot** follows a route you draw, or a shape, using the robot's own position sensor.
@@ -40,6 +40,28 @@ The page has a small control API, `window.spheroAgent`. With the [Claude in Chro
 ![What Claude sees](docs/images/claude-view.jpg)
 
 Nothing happens until you tick **Allow Claude to control**. **STOP**, the Space bar, or touching the drive pad always takes control back. See [docs/CLAUDE.md](docs/CLAUDE.md) for the API, and [`skill/`](skill/) for a ready-made Claude skill.
+
+### Xbox controller
+
+1. Pair an Xbox controller with your computer over Bluetooth (hold the pair button on its top edge until the logo flashes quickly).
+2. Open the console and press any button on the controller.
+3. Press **Menu** for the full button map.
+
+| Control | What it does |
+|---|---|
+| **Left stick** | Drive. In Arcade, point the way to go; in Racing, steer; in Tank, the left motor. |
+| **RT / LT** | Racing: throttle and brake. Keep holding LT when stopped to reverse. |
+| **Right stick** | Turn on the spot (in Tank, the right motor). Click it to set forward. |
+| **B** | STOP, always |
+| **LB** | Precision (hold) |
+| **RB** | Turbo |
+| **A** | Confirm (Go / Play / Start) |
+| **X** | Light colour |
+| **D-pad** | ▲▼ max speed; ◀▶ play a macro. Hold View and press ◀ or ▶ to record one. |
+| **LT quick tap while turning** | Spin! Tick Tricks to score spins and combos. |
+| **View** | Switch mode |
+
+The controller rumbles on bumps, at fences, for coins and laps, and when the battery is low. Chrome only reads a controller in the tab that's in front.
 
 ## What you need
 
@@ -87,7 +109,7 @@ docs/                   API and protocol notes, screenshots
 
 The app has no dependencies and no build step: edit `index.html` and reload. Serve it on localhost (`scripts/serve.sh`) rather than opening the file, so the service worker and Claude control work.
 
-**Testing:** `tests/smoke_test.py` drives the real page in headless Chrome against a simulated Sphero Mini (with simple physics, carpet and walls) and a simulated webcam (a canvas that draws the fake ball on a floor in perspective). The checks cover:
+**Testing:** `tests/gamepad_test.py` checks the Xbox controller features with a fake controller. `tests/smoke_test.py` drives the real page in headless Chrome against a simulated Sphero Mini (with simple physics, carpet and walls) and a simulated webcam (a canvas that draws the fake ball on a floor in perspective). The checks cover:
 - connecting and reading the battery
 - the permission gate for Claude
 - the autopilot
@@ -101,6 +123,7 @@ The app has no dependencies and no build step: edit `index.html` and reload. Ser
 pip install playwright
 python3 -m playwright install chromium
 python3 tests/smoke_test.py                # add --headed to watch, --screenshots to refresh docs/images
+python3 tests/gamepad_test.py              # the Xbox controller features
 ```
 
 To run the same test on GitHub for every push, move `ci/tests.yml` to `.github/workflows/tests.yml`.

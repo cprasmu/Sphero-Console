@@ -13,7 +13,8 @@ A web app that drives and diagnoses a **Sphero Mini** over **Web Bluetooth** in 
 ## Ground rules
 
 - **One file, no dependencies, no build step.** The whole app is `index.html`: HTML, CSS and one `<script>`. Keep it that way, with no frameworks and no bundler. Check syntax after edits by extracting the script and running `node --check` on it.
-- **Safety first.** STOP, the Space bar and touching the drive pad must always stop everything, including scripts, games, the autopilot and Claude. Every speed > 0 goes through `sendDrive()`, which applies the boost and the fence and keep-in-view guard. Don't add another path to the motors.
+- **Safety first.** STOP, the Space bar, the controller's B button and touching the drive pad must always stop everything, including scripts, games, the autopilot and Claude. Every speed > 0 goes through `sendDrive()`, which applies the boost and the fence and keep-in-view guard. Don't add another path to the motors.
+  - The one exception is the controller's **Tank mode**, which sends raw motor power. It has its own guard (`padTankGuard`: predicts the position 0.4 s ahead from the measured velocity), `stopDrive()` turns it off, and `driveTick()` sends nothing while it's active.
 - **Claude control is opt-in.** Every `spheroAgent` call that moves the robot calls `needAgent()`, which requires the "Allow Claude to control" tick. It resets on reload, deliberately.
 - **The camera is optional.** Everything must still work with no camera. Camera features hide themselves or explain what's needed when the camera is off or uncalibrated.
 - **User-facing text:** plain British English, short sentences, say what to do next. Log lines go through `log('INFO' | 'WARN' | 'ERR', text)`.
@@ -51,6 +52,20 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
    - logging, connection, device info, power polling, link stats
    - sensor streaming (`onSensorPacket`: it tolerates stray wrong-size samples and only switches to raw fields after 25 in a row)
    - 3D orientation view, driving (pad, keys, gamepad), phone tilt, LEDs and reactions, motor test, collision, raw console
+   - **Xbox / standard gamepad** (`/* ---------- Xbox / standard gamepad`), built from backlog B01–B09:
+     - `pollGamepad()` runs every animation frame. It reads the first connected pad, edge-detects buttons (`ctl.prev`), and handles the buttons:
+       - B stops (and holding it keeps the ball stopped)
+       - LB precision (`padMax()`)
+       - A confirm (`PAD_CONFIRM`: the open Play tab's main button)
+       - X colour, D-pad ▲▼ speed, ◀▶ macros, View + ◀▶ record, View mode, Menu help
+       - RB turbo, R3 set forward, LT quick-tap spin
+     - **Arcade** sets `state.pad` (the vector path).
+     - **Racing**, turbo, spins and right-stick aim set `state.padCmd = { speed, heading, manual, at }`. `driveTick()` uses it instead of the vector and ignores it after 250 ms, so a hidden tab never keeps driving.
+     - **Tank** sends `sphero.rawMotors` (see the safety exception above).
+     - `padRumble(kind)` plays short `dual-rumble` effects. The hooks are collision, fences, coins, laps and best laps, off-track, and low battery.
+     - Macros are two slots (`ctl.macro.slots.L/R`, stored as `pad.macros`) captured in `driveTick` and `stopDrive`.
+     - The Controllers UI is in the Drive card (`#padName`, `#padRow`, `#padStatus`). The help overlay is `#padHelp`.
+     - `spheroAgent.controller()` reports its state.
 3. **Shared helpers for automatic modes:** `autoDrive`, `abortableDelay`.
 4. **Autopilot:** `runPath()`, a pure-pursuit controller.
    - Look-ahead 14 cm; `doneCm` (default 7).
@@ -89,6 +104,7 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 ```bash
 pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
+python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
 ```
 
 How the simulator works:
@@ -96,6 +112,7 @@ How the simulator works:
   - Start the ball at `__bot.x = -45; __bot.y = -15` (world cm). There's a box obstacle at x 20–60 / y 40–80.
   - Walls default to x −90…130 / y −70…150; widen them with `window.__walls = [xMin, xMax, yMin, yMax]` before the mock loads.
   - `__bot.hOff` scrambles the robot's heading, for testing auto-aim.
+- **`mock_gamepad.js`:** a fake Xbox controller. Call `__pad.connect()`, `__pad.set('A', 1)`, `await __pad.tap('RB')`, `__pad.stick('L', x, y)`; rumbles are recorded in `__pad.pad.effects`. The fake robot also understands raw motors (tank-style physics). Keep the ball away from the box obstacle when a test needs it to move.
 - **`mock_camera.js`:** a canvas webcam that draws the ball in perspective, plus decoys. `window.__toy = { x, y }` adds a green card, and `__camProj(x, y)` gives its pixel.
 
 Testing tips:

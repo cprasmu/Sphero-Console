@@ -7,7 +7,7 @@ description: Set up, drive, test and extend a Sphero Mini robot ball with the bu
 
 This skill comes with **Sphero Console** (version 1.8), a ready-made app for the Sphero Mini robot ball. It talks to the robot directly over Bluetooth using Chrome's Web Bluetooth, with no install from Sphero and no account. It offers:
 
-- **Driving:** an on-screen pad, keys, a gamepad or phone tilt; aiming; LED colours and reactions.
+- **Driving:** an on-screen pad, keys, an Xbox controller (Arcade, Racing and Tank modes, turbo, precision, D-pad macros, drift tricks, rumble; Menu shows the button map), or phone tilt; aiming; LED colours and reactions.
 - **Diagnostics:** battery, firmware, link health, live sensor charts, a 3D orientation view, CSV recording and a raw packet console.
 - **Play:** an autopilot that follows a drawn route or shape using the robot's position sensor, an obstacle map with auto-explore, record and replay, a tilt game that uses the ball as the controller, and a JavaScript script runner.
 - **Start-up boost:** a short kick from standstill, with a "Calibrate for this surface" button. On carpet a Mini can need about speed 110 just to start moving.

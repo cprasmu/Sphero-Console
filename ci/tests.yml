@@ -20,3 +20,5 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Smoke test (simulated robot and webcam)
         run: python tests/smoke_test.py
+      - name: Xbox controller test (simulated controller)
+        run: python tests/gamepad_test.py

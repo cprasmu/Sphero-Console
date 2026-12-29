@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased: Xbox controller (backlog B01-B09)
+- Proper Xbox controller support, with a Controller box in the Drive panel and a help overlay (Menu button).
+- **Driving modes:** Arcade (point the way), Racing (RT throttle, LT brake and reverse, stick steers) and Tank (one stick per motor). The View button switches between them.
+- **Buttons:**
+  - LB precision (a third of the max speed)
+  - RB turbo with a refilling meter
+  - right stick turns on the spot, and clicking it sets forward
+  - B stops (holding it keeps the ball stopped)
+  - A presses the open Play tab's main button
+  - X changes the light colour
+  - D-pad ▲▼ max speed
+- **Macro pad:** hold View and press ◀ or ▶ to record a move, then tap ◀ or ▶ to replay it.
+- **Drift tricks:** a quick LT tap while turning spins the ball. Tick Tricks to score spins and combos.
+- **Rumble feedback** for bumps, fences and the picture edge, coins, laps, going off the track, and low battery.
+- **Safety:** if the controller disconnects, the ball stops. A hidden tab never keeps driving on an old stick position.
+- New `spheroAgent.controller()`, a fake controller for the simulator, and `tests/gamepad_test.py`.
+
 ## 1.8 (build 9)
 - Curling: the game checks which way the ball faces before the first throw, so throws go where they're aimed even after a page reload.
 - Curling: longer push (1.3 s), so throws can reach about a metre on carpet.
