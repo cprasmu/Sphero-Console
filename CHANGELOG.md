@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased: held ball steers the other (backlog B41)
+## 1.9 (build 10)
+Two robots, Xbox controllers, bumper cars and the held ball. In detail:
+
+### Held ball steers the other (backlog B41)
 - **Held ball** in the Controllers card: pick the ball you'll hold, and tilting it drives the other ball. Tilt away to go forward, sideways to turn; hold it level to stop. **Full speed at** sets the tilt for full speed (25° by default), and there are Flip ↔ / ↕ boxes.
 - The held ball's stabilisation turns off (so its motors don't fight your hand), its tail light comes on (hold it with the tail light facing you), and it streams tilt and the accelerometer every 50 ms. **Set forward** makes the way you're holding it "level".
 - **Safety:** dropping the held ball (free fall), a hard knock, or losing its signal stops the other ball until you press Set forward again. Nothing can drive the ball in your hand: not the keys, a controller, a script or Claude. A live dot shows where you're steering.
@@ -10,7 +13,7 @@
 - **The header lists every connected robot**, each with its colour, and **Sleep** and **Disconnect** now act on all of them.
 - The simulator can tilt and drop a ball (`__bots[i].pitch`, `.roll`, `.acc`), and records stabilisation and sleep. New `tests/held_ball_test.py`.
 
-## Unreleased: bumper cars (backlog B14)
+### Bumper cars (backlog B14)
 - A new **Bumper cars** tab for two robots, no camera needed. Each ball's light shows its lives (1, 2, 3 or 5): bright when full, dimmer as they go, blinking on the last one.
 - A hit counts when both balls report a collision within about a quarter of a second, so walls don't count. The faster ball (its measured speed just before the bump) wins and the slower one loses a life; at about the same speed it's head-on and both do. A **Hard hit** setting sets how fast the faster ball must be going.
 - After a hit the ball that was hit blinks white and nobody can be hit for 1.5 s. A 3-2-1 countdown starts each game. The winner's light flashes rainbow, and wins are counted.
@@ -19,14 +22,14 @@
 - Fixed (found on the real robots): a SpaceMouse receiver showed up as "controller 1" and was paired to robot A. Only gamepads with the standard (Xbox-style) layout are controllers now; others are listed in the Controllers card as ignored.
 - New `spheroAgent.bumperCars()`. The simulator's two robots now bump into each other (both get a collision, and the one that was hit is knocked back), and `__collide(i)` fakes a wall hit. New `tests/bumper_test.py`.
 
-## Unreleased: Claude drives either robot (backlog B13)
+### Claude drives either robot (backlog B13)
 - Every `spheroAgent` call takes an optional robot as its last argument: `'a'`, `'b'` or the robot's name. Without one, calls act on robot A as before.
 - On robot B Claude can use `status`, `getSensors`, `roll`, `spin`, `setColor`, `setTailLight`, `setForward` and `stop`, and it can drive both robots at the same time. The map, autopilot, camera driving, curling and scripts stay with robot A for now, and say so if asked for robot B.
 - STOP, Space, any controller's B, or driving robot B by hand interrupts Claude on it. `stop('b')` stops only robot B.
 - `look()` lists both robots; robot B comes with its own position estimate until the camera can track two colours (B51).
 - New `setForward(robot)`; `robots()` says whether Claude is driving each robot. New `tests/agent_robots_test.py`.
 
-## Unreleased: input layer and Controllers card (backlog B48)
+### Input layer and Controllers card (backlog B48)
 - A new **Controllers** card lists every input: each Xbox controller, the keyboard, the on-screen pad and phone tilt. For each one you choose what it drives: **Follows Drive this** (the robot picked in the Robots card or with Tab), a particular robot, or **Nothing**. Your choices are remembered.
 - **Two controllers drive two robots:** with two controllers and two robots connected, controller 1 drives robot A and controller 2 the other, both at once. Each controller has its own mode (Arcade, Racing, Tank), turbo meter, aim and spins.
 - Each controller has a live picture (both sticks, LT/RT, A B X Y and its turbo meter) and a **Rumble test** button, so you can tell which is which.
@@ -38,7 +41,7 @@
 - Fixed: a robot's **Set forward** button (and R3) on robot A worked on the robot shown in the details panels instead.
 - New `spheroAgent.bindInput(source, robot)`; `controller()` lists every controller and what the inputs drive. The simulator has a second controller (`__pad2`), and there's a new `tests/controllers_test.py`.
 
-## Unreleased: two robots (backlog B47)
+### Two robots (backlog B47)
 - **Connect another** now adds a second Mini instead of replacing the first.
 - A new **Robots** card lists each robot: name and colour (both editable, and remembered per robot), battery, position, **Drive this**, Identify, Set forward, Disconnect/Reconnect.
 - The pad, keys, Xbox controller (all modes) and phone tilt drive the robot you pick. The second robot gets the same start-up boost, its own heading and its own sensor stream.
@@ -51,7 +54,7 @@
 - Robot A keeps every existing feature (autopilot, map, camera, games, scripts, Claude).
 - New `spheroAgent.robots()`. The simulator now has two robots (`__bots[0]`, `__bots[1]`), and there's a new `tests/multi_robot_test.py`.
 
-## Unreleased: Xbox controller (backlog B01-B11)
+### Xbox controller (backlog B01-B11)
 - **Camera director (B10):** click the left stick, then the right stick pans and the D-pad ▲▼ zooms every camera view (the Camera panel, Camera games and What Claude sees). Clicking the right stick resets the view. A 🎥 badge shows the zoom.
 - **Curling with the controller (B11):** on your turn the right stick aims (LB for fine aim). Hold A to charge: the power sweeps up and back down while the rumble builds. Let go to throw. A no longer stops a running camera game.
 - Proper Xbox controller support, with a Controller box in the Drive panel and a help overlay (Menu button).

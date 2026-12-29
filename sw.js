@@ -1,7 +1,7 @@
 // Offline support for the Sphero Mini Console app.
 // Network first (so a newer version is picked up whenever the local server is running),
 // falling back to the saved copy when the server isn't running.
-const CACHE = 'sphero-console-v9';
+const CACHE = 'sphero-console-v10';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
