@@ -32,3 +32,5 @@ jobs:
         run: python tests/agent_robots_test.py
       - name: Bumper cars test
         run: python tests/bumper_test.py
+      - name: Held ball test
+        run: python tests/held_ball_test.py

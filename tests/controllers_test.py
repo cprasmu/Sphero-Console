@@ -64,7 +64,7 @@ async def main(args):
             const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()""")
         await js("__pad.reset()")
         await wait(300)
-        check('the Controllers card lists the keyboard, on-screen pad and tilt, and a controller with a live view', srcs == ['keys', 'touch', 'tilt'] and srcs2 == ['gp0', 'keys', 'touch', 'tilt'] and ink > 200,
+        check('the Controllers card lists the held ball, keyboard, on-screen pad and tilt, and a controller with a live view', srcs == ['held', 'keys', 'touch', 'tilt'] and srcs2 == ['gp0', 'held', 'keys', 'touch', 'tilt'] and ink > 200,
               f"{srcs2}, live view {ink} px")
 
         # --- one controller follows Drive this; Tab moves it ---
@@ -166,7 +166,7 @@ async def main(args):
         g1 = await bots()
         await js("__pad.stick('L', 0, 0)")
         await wait(400)
-        rows = await js("[...document.querySelectorAll('#ctlList .ctlrow')].map(r => r.dataset.src)")
+        rows = await js("[...document.querySelectorAll('#ctlList .ctlrow[data-src]')].map(r => r.dataset.src)")
         check('a dropped controller stops only its own robot (the other keeps going)', g0[1]['s'] == 0 and moved(g0[1], g1[1]) < 2 and moved(g0[0], g1[0]) > 5 and 'gp1' not in rows,
               f"B speed {g0[1]['s']}, A moved {moved(g0[0], g1[0]):.0f} cm, rows {rows}")
 

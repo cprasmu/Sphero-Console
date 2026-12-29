@@ -29,6 +29,8 @@
       else if(k===0x1607){ this.bot.raw=null; this.bot.cmdS=data[0]; this.bot.cmdH=(data[1]<<8)|data[2]; }
       else if(k===0x1601){ const sg=m=>m===1?1:m===2?-1:0; const l=sg(data[0])*data[1], r=sg(data[2])*data[3]; this.bot.raw=(l||r)?{l,r}:null; this.bot.rawLog=(this.bot.rawLog||[]).concat([[l,r]]); if(!l&&!r) this.bot.cmdS=0; }
       else if(k===0x1a0e){ this.bot.leds.push(data.join(',')); }
+      else if(k===0x160c){ this.bot.stab=data[0]; }
+      else if(k===0x1301){ this.bot.slept=true; setTimeout(()=>this.bot.dev.gatt.disconnect(),300); }
       else if(k===0x1800){ const interval=(data[0]<<8)|data[1]; const mask=((data[3]<<24)>>>0)+(data[4]<<16)+(data[5]<<8)+data[6]; this._stream(interval,mask); }
       this._notify(enc(0x09,did,cid,seq,err,resp)); }
     _stream(interval,mask){ clearInterval(this.timer); window.__mockMask=[mask,this.ext||0]; if(!interval) return;
@@ -52,7 +54,7 @@
         B.x=nx; B.y=ny;
         let yw=((B.h-(B.hOff||0))%360+360)%360; const yaw = yw>180?yw-360:yw;
         const lr=B.rotLoc?(B.hOff||0)*Math.PI/180:0, sl=(B.slip||1), LX=(B.x*Math.cos(lr)-B.y*Math.sin(lr))*sl, LY=(B.x*Math.sin(lr)+B.y*Math.cos(lr))*sl; const vx=Math.sin(B.h*Math.PI/180)*v, vy=Math.cos(B.h*Math.PI/180)*v;
-        const N=[[0x2000000,0],[0x1000000,0],[0x800000,0],[0x400000,1],[0x40000,B.pitch],[0x20000,B.roll],[0x10000,yaw],[0x8000,0.02],[0x4000,-0.01],[0x2000,1],[0x200,1000],[0x40,LX/100],[0x20,LY/100],[0x10,vx/100],[0x8,vy/100],[0x4,v]];
+        const N=[[0x2000000,0],[0x1000000,0],[0x800000,0],[0x400000,1],[0x40000,B.pitch],[0x20000,B.roll],[0x10000,yaw],[0x8000,(B.acc||[0.02,-0.01,1])[0]],[0x4000,(B.acc||[0.02,-0.01,1])[1]],[0x2000,(B.acc||[0.02,-0.01,1])[2]],[0x200,1000],[0x40,LX/100],[0x20,LY/100],[0x10,vx/100],[0x8,vy/100],[0x4,v]];
         const vals=[]; for(const [bit,val] of N) if(mask&bit) vals.push(val);
         const ext=this.ext||0; for(const [bit,val] of [[0x2000000,Math.sin(B.t)*20],[0x1000000,0],[0x800000,dh]]) if(ext&bit) vals.push(val);
         const dv=new DataView(new ArrayBuffer(vals.length*4)); vals.forEach((v,i)=>dv.setFloat32(i*4,v,false));
