@@ -93,6 +93,19 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
 
 Top-level `function` declarations are globals. They can be hot-patched in a running page with `(0, eval)(source)`. `const` bindings can't be.
 
+## Robots (B47)
+
+- **The model:** `robots` is a list of `{ id: 'a' | 'b', primary, team, sphero, st }`.
+  - **Robot A** (`primary`) *is* the global `sphero` + `state`, so every older feature keeps working unchanged.
+  - **Extra robots** (`makeExtraRobot`) have their own `Sphero` instance and a small state (`newRobotState()`: `lastSample`, `lastSent`, `lastReq`, `lastHeading`, `headingOffset`, `voltage`, boost timing).
+  - Their sensors stream a fixed mask (`EXTRA_MASK`: attitude, position, velocity at 100 ms), decoded by `extraSensorPacket`.
+- **Manual controls:** `driveTarget()` is the robot the manual controls drive (`driveRobotId`, chosen with **Drive this** / `selectDriveRobot`; it falls back to A). `driveTick()` and the controller module (`drvSt()`) use it. `robotSend(r, speed, heading)` sends to any robot, with the start-up boost.
+- **Robot A only, for now:** automatic modes (`state.mode`: autopilot, replay, scripts, games, Claude's calls), fences, keep-in-view, the camera, the map and macros all act on robot A.
+- **Safety:** `stopDrive()` stops every robot (`stopExtraRobots`).
+- **Names and colours** are stored per device id in `robots.meta`. `renderRobots()` draws the Robots card (`#robotList`) and the "driving" badge (`#driveRobot`).
+- **Connecting:** `Sphero.request(taken)` refuses a device already connected in the page. `MAX_ROBOTS = 2` for now.
+- **Next steps:** B48 (bind each input source to a robot), B51 (two-colour camera tracking), B13 (a robot parameter on every `spheroAgent` call).
+
 ## Coordinate frames (the source of most bugs)
 
 - **Raw:** the robot's locator in cm (sensor value × 100). It's also the frame the camera homography was fitted in, so camera positions (`camFloor()`, `cgBall()`) are raw too. Raw axes don't rotate when the heading is reset.
@@ -108,6 +121,7 @@ pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
 python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
 python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
+python3 tests/multi_robot_test.py      # 13 checks for two robots in one page (B47), about 1 minute
 ```
 
 How the simulator works:
@@ -115,6 +129,7 @@ How the simulator works:
   - Start the ball at `__bot.x = -45; __bot.y = -15` (world cm). There's a box obstacle at x 20–60 / y 40–80.
   - Walls default to x −90…130 / y −70…150; widen them with `window.__walls = [xMin, xMax, yMin, yMax]` before the mock loads.
   - `__bot.hOff` scrambles the robot's heading, for testing auto-aim.
+- **Two robots:** `mock_bluetooth.js` has two fake robots. The first `requestDevice()` gives A (`__bot`, which is also `__bots[0]`), the next gives B (`__bots[1]`). Set `window.__pick = 0` to make the chooser return robot A again.
 - **`mock_gamepad.js`:** a fake Xbox controller. Call `__pad.connect()`, `__pad.set('A', 1)`, `await __pad.tap('RB')`, `__pad.stick('L', x, y)`; rumbles are recorded in `__pad.pad.effects`. The fake robot also understands raw motors (tank-style physics). Keep the ball away from the box obstacle when a test needs it to move.
 - **`mock_camera.js`:** a canvas webcam that draws the ball in perspective, plus decoys. `window.__toy = { x, y }` adds a green card, and `__camProj(x, y)` gives its pixel.
 

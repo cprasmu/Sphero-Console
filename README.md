@@ -24,6 +24,18 @@
   - **Fences:** keep-in and keep-out areas.
   - **Keep the ball in view:** it can't roll out of the picture and get lost.
 
+### Two robots
+
+Connect a second Mini with **Connect another** (top right). The **Robots** card lists both robots, each with:
+- a name and a colour you can change (the colour is its light)
+- battery and position
+- **Drive this**: the pad, keys, Xbox controller and phone tilt then drive that robot
+- **Identify**: flashes its lights
+- **Set forward**
+- Disconnect / Reconnect
+
+**STOP**, Space and the controller's B stop **both** robots. The autopilot, map, camera, games, scripts and Claude still work on the first robot (A). Two-player games and two-robot camera tracking come next (see [the backlog](docs/2027_NP_Backlog.md)).
+
 ### Camera games
 
 | | |
@@ -127,6 +139,7 @@ python3 -m playwright install chromium
 python3 tests/smoke_test.py                # add --headed to watch, --screenshots to refresh docs/images
 python3 tests/gamepad_test.py              # the Xbox controller features
 python3 tests/gamepad_camera_test.py       # controller + camera: camera director, curling throws
+python3 tests/multi_robot_test.py          # two robots in one page
 ```
 
 To run the same test on GitHub for every push, move `ci/tests.yml` to `.github/workflows/tests.yml`.

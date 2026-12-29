@@ -20,6 +20,7 @@ This skill comes with **Sphero Console** (version 1.8), a ready-made app for the
   - **Race track:** draw a track on the floor, then race laps with a lap timer, checkpoints, a ghost of your best lap and an autopilot lap.
   - **Follow me:** the ball chases a coloured card or toy.
   - **Curling:** a post-it is the target. Each player drags from the ball to aim and set the power, the ball gets one push, and the camera measures how close it stopped. Play against Claude or another person.
+- **Two robots:** "Connect another" adds a second Mini. The Robots card names and colours each one, and picks which one the manual controls drive. STOP stops both. Robot A keeps every other feature; `spheroAgent.robots()` lists them.
 - **Remote control by Claude** (`window.spheroAgent`), off until the person ticks "Allow Claude to control". With the camera on, this includes **driving by sight**: an annotated full-window camera view Claude can screenshot, with a centimetre grid on the floor.
 
 Bundled files (paths relative to this skill's folder):

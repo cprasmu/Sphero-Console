@@ -24,3 +24,5 @@ jobs:
         run: python tests/gamepad_test.py
       - name: Xbox controller + camera test
         run: python tests/gamepad_camera_test.py
+      - name: Two robots test
+        run: python tests/multi_robot_test.py
