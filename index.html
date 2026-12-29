@@ -2139,7 +2139,10 @@ function padRumbleLevel(f, pc) {
 function pollGamepad() {
   const now = performance.now(), dt = Math.min(0.1, (now - (ctl.polledAt || now)) / 1000);
   ctl.polledAt = now;
-  const list = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(g => g && g.connected !== false && g.mapping !== 'xr-standard');
+  const all = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(g => g && g.connected !== false && g.mapping !== 'xr-standard');
+  // only gamepads with the standard (Xbox-style) layout are controllers; others (a SpaceMouse receiver, joysticks) are listed but ignored
+  const list = all.filter(g => g.mapping === 'standard'), other = all.filter(g => g.mapping !== 'standard').map(g => g.id);
+  if (other.join('|') !== (ctl.ignored || []).join('|')) { for (const id of other) if (!(ctl.ignored || []).includes(id)) log('INFO', `ignoring ${id}: not a standard gamepad layout`); ctl.ignored = other; renderControllers(true); }
   for (const pc of [...ctl.pads.values()]) if (!list.some(g => g.index === pc.index && g.id === pc.id)) padLost(pc);
   let changed = false;
   for (const g of list) if (!ctl.pads.has(g.index)) {
@@ -2356,7 +2359,7 @@ function renderControllers(force) {
   const box = $('#ctlList'); if (!box) return;
   const pads = [...ctl.pads.values()].sort((a, b) => a.n - b.n);
   const srcs = ['keys', 'touch', 'tilt'];
-  const sig = [driveTarget().id, ...robots.map(r => r.id + robotMeta(r).label + r.sphero.connected), ...srcs.map(bindOf), state.tilt.on,
+  const sig = [(ctl.ignored || []).join(','), driveTarget().id, ...robots.map(r => r.id + robotMeta(r).label + r.sphero.connected), ...srcs.map(bindOf), state.tilt.on,
                ...pads.map(pc => [pc.src, pc.n, pc.id, bindOf(pc.src), pc.mode].join(':'))].join('|');
   if (!force && sig === ctlRendered) return;
   ctlRendered = sig;
@@ -2369,9 +2372,10 @@ function renderControllers(force) {
        <button class="small ctlRumble" title="Buzz this controller so you know which one it is">Rumble test</button>
        <canvas class="ctlLive" width="196" height="46" title="Live: both sticks, the triggers, A B X Y and the turbo meter"></canvas>`,
       ` <span class="muted">${padShortName(pc.id)}</span>`)).join('') +
+    (ctl.ignored || []).map(id => `<div class="ctlrow"><span class="ctlDot"></span><span class="ctlName">🚫 ${padShortName(id)} <span class="muted">· not an Xbox-style controller, so it's ignored${/3dconnexion|spacemouse/i.test(id) ? ' (SpaceMouse driving is on the backlog)' : ''}</span></span></div>`).join('') +
     (pads.length ? '' : '<p class="hint" style="margin:0 0 6px">🎮 No controller yet. Pair an Xbox controller over Bluetooth, then press any button on it. Two controllers can drive two robots.</p>') +
     row('keys', '', ' <span class="muted">W A S D / arrows</span>') + row('touch') + row('tilt', '', state.tilt.on ? '' : ' <span class="muted">(off: tick Phone tilt in Drive)</span>');
-  box.querySelectorAll('.ctlrow').forEach(el => {
+  box.querySelectorAll('.ctlrow[data-src]').forEach(el => {
     const src = el.dataset.src, pc = pads.find(p => p.src === src);
     el.querySelector('.ctlBind').onchange = e => setBind(src, e.target.value);
     const m = el.querySelector('.ctlMode'); if (m) m.onchange = e => padSetMode(e.target.value, pc);

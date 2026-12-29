@@ -195,6 +195,18 @@ async def main(args):
         check('STOP stops every robot, and a stick still held doesn\'t restart it (let go, then it drives again)', h[0]['s'] == 0 and h[1]['s'] == 0 and moved(h[0], h2[0]) < 3 and moved(h2[0], h3[0]) > 15,
               f"speeds {h[0]['s']}, {h[1]['s']}; held stick moved A {moved(h[0], h2[0]):.0f} cm; after letting go {moved(h2[0], h3[0]):.0f} cm")
 
+        # --- a gamepad without the standard layout (a SpaceMouse receiver) is listed but never drives ---
+        await js("""(() => { const orig = navigator.getGamepads; const sm = { id: '3Dconnexion Universal Receiver (Vendor: 256f Product: c652)', index: 2, connected: true, mapping: '',
+            axes: [0, -0.9, 0, 0, 0, 0], buttons: [{ pressed: false, value: 0 }, { pressed: false, value: 0 }], timestamp: 1 };
+            navigator.getGamepads = () => { const l = orig(); l[2] = sm; return l; }; })()""")
+        i0 = await bots()
+        await wait(800)
+        i1 = await bots()
+        st = await ev('spheroAgent.controller()')
+        card = await js("document.getElementById('ctlList').textContent")
+        check('a non-standard gamepad (a SpaceMouse receiver) is listed as ignored and never drives', len(st['controllers']) == 1 and 'not an Xbox-style controller' in card and 'SpaceMouse' in card
+              and moved(i0[0], i1[0]) < 1 and moved(i0[1], i1[1]) < 1, f"{len(st['controllers'])} controller(s)")
+
         check('no errors in the page', not errors, '; '.join(errors[:3]))
         await browser.close()
     httpd.shutdown()

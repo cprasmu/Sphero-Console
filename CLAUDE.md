@@ -106,6 +106,7 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 - **Input layer (B48):** every input is a source: `keys`, `touch` (on-screen pad), `tilt`, and `gp0`, `gp1`… (one per controller).
   - `bindOf(src)` is `'auto'` (follows `driveTarget()`), a robot id, or `'off'`; `srcRobot(src)` resolves it (null if that robot isn't connected). `setBind(src, b)` saves to `inputs.bind`; `autoPair()` pairs two controllers with two robots once per visit without saving.
   - `ctl.pads` holds one `pc` per controller (`newPad`): its own `mode`, `turbo`, `racing`, `tank`, aim, spin, `vec`, `cmd`, `hold` and `robot`. Shared: rumble on/off, macros (robot A's), trick score, the camera director, the toast. `firstPad()` drives the Drive card's controller row.
+  - Only `mapping === 'standard'` gamepads become controllers; others (the 3Dconnexion SpaceMouse receiver shows up as a 6-axis, 2-button gamepad) go in `ctl.ignored` and are listed in the card.
   - `pollGamepad()` reads every pad each frame and calls `pollPad(pc, gp)`. `driveTick()` calls `driveRobot(r)` for every robot; a robot with no input bound to it is left alone.
   - After `stopDrive()`, `pc.hold` keeps a controller from restarting its robot until its sticks and triggers are let go.
   - The Controllers card: `renderControllers()`, `drawControllers()` (live sticks, triggers, A B X Y, turbo). `inputsFor(r)` feeds the Robots card's "driven by".

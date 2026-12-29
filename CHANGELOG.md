@@ -6,6 +6,7 @@
 - After a hit the ball that was hit blinks white and nobody can be hit for 1.5 s. A 3-2-1 countdown starts each game. The winner's light flashes rainbow, and wins are counted.
 - The tab shows each player's hearts, wins and what drives it, plus the last hits ("Blue rammed Green (64 vs 3 cm/s)"). **Keys → 1st robot, controller → 2nd** sets up two players with one controller.
 - Rumble: the rammer's controller buzzes; the winner and loser feel the end. The controller's A doesn't stop a running game.
+- Fixed (found on the real robots): a SpaceMouse receiver showed up as "controller 1" and was paired to robot A. Only gamepads with the standard (Xbox-style) layout are controllers now; others are listed in the Controllers card as ignored.
 - New `spheroAgent.bumperCars()`. The simulator's two robots now bump into each other (both get a collision, and the one that was hit is knocked back), and `__collide(i)` fakes a wall hit. New `tests/bumper_test.py`.
 
 ## Unreleased: Claude drives either robot (backlog B13)
