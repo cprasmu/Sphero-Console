@@ -144,6 +144,8 @@
       <tr><th>D-pad ◀ ▶</th><td>Play the macro saved on that side</td></tr>
       <tr><th>View + ◀ / ▶</th><td>Record a macro on that side; press again to save it</td></tr>
       <tr><th>View</th><td>Switch mode: Arcade → Racing → Tank</td></tr>
+      <tr><th>Left stick click</th><td>🎥 Camera director on / off: the right stick pans the camera view, D-pad ▲▼ zooms, right-stick click resets</td></tr>
+      <tr><th>Curling (your turn)</th><td>Right stick aims (hold LB for fine aim), <b>hold A</b> to charge (the rumble builds, then eases off again), let go to throw</td></tr>
       <tr><th>Menu</th><td>Show / hide this help</td></tr>
     </table>
     <p class="hint">Chrome only reads the controller in the tab that's in front. If it's paired with an Xbox too, the Xbox may take it back when it's switched on.</p>
@@ -1508,6 +1510,28 @@ const ctl = {
   toast: '', toastUntil: 0,
 };
 const padDz = v => Math.abs(v) < PAD_DEAD ? 0 : (v - Math.sign(v) * PAD_DEAD) / (1 - PAD_DEAD);
+/* B10 camera director: one zoom + pan shared by every camera view (Camera panel, Camera games, What Claude sees).
+   Pan is an offset of the view's centre, in video pixels, from where that view would normally centre. */
+const director = { on: false, zoom: 1, px: 0, py: 0 };
+function directorApply(v, w, h, vw, vh) {
+  if (!director.on || (director.zoom === 1 && !director.px && !director.py)) return v;
+  const cu0 = (w / 2 - v.ox) / v.sc, cv0 = (h / 2 - v.oy) / v.sc;
+  director.px = clamp(director.px, -cu0, vw - cu0); director.py = clamp(director.py, -cv0, vh - cv0);
+  const sc = v.sc * director.zoom, cu = cu0 + director.px, cv = cv0 + director.py;
+  return { sc, ox: w / 2 - cu * sc, oy: h / 2 - cv * sc };
+}
+function directorBadge(g, w) {
+  if (!director.on) return;
+  const t = `🎥 ×${director.zoom.toFixed(1)}`; g.font = '600 12px system-ui'; const tw = g.measureText(t).width;
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(w - tw - 18, 34, tw + 12, 18); g.fillStyle = '#f5c542'; g.textAlign = 'left'; g.fillText(t, w - tw - 12, 47);
+}
+function directorToggle() {
+  if (ctl.mode === 'tank' && !director.on) { padToast('Camera director needs the right stick: switch out of Tank mode first'); return; }
+  director.on = !director.on;
+  if (!director.on) { director.zoom = 1; director.px = director.py = 0; }
+  padToast(director.on ? '🎥 Camera director: right stick pans, D-pad ▲▼ zooms, right-stick click resets. Left-stick click to finish.' : 'Camera director off', director.on ? 4000 : 1500);
+}
+function directorReset() { director.zoom = 1; director.px = director.py = 0; padToast('🎥 View reset'); }
 /* B01 precision: LB cuts the max speed to a third, but never below the speed the ball needs to keep rolling */
 function padMax() {
   const m = +$('#maxSpeed').value;
@@ -1536,6 +1560,7 @@ function padStatus() {
   else {
     if (m.rec) bits.push(`● Recording into ${m.rec === 'L' ? '◀' : '▶'}: drive, then View + ${m.rec === 'L' ? '◀' : '▶'} again to save`);
     else if (m.playing) bits.push(`▶ Playing macro ${m.playing === 'L' ? '◀' : '▶'} (move a stick to stop)`);
+    if (director.on) bits.push(`🎥 Camera director ×${director.zoom.toFixed(1)}`);
     if (ctl.precision) bits.push('Precision (LB): max ' + padMax());
     if (!m.rec && !m.playing) bits.push(`Macros: ◀ ${slot('L')} · ▶ ${slot('R')}`);
   }
@@ -1549,6 +1574,7 @@ function padUI() {
 function padSetMode(mode) {
   if (!PAD_MODES.includes(mode)) return;
   if (ctl.mode === 'tank' && mode !== 'tank') padTankOff();
+  if (mode === 'tank' && director.on) directorToggle();
   ctl.mode = mode; store.set('pad.mode', mode); $('#padMode').value = mode;
   ctl.racing.heading = null; ctl.racing.brakeAt = 0;
   padToast({ arcade: 'Arcade: the left stick points the way to go', racing: 'Racing: RT go, LT brake (hold when stopped to reverse), left stick steers', tank: 'Tank: left stick = left motor, right stick = right motor' }[mode], 3500);
@@ -1574,6 +1600,9 @@ function padLost() {
 /* B02 buttons */
 function padConfirm() {
   const pane = document.querySelector('.tabpane:not([hidden])'), sel = pane && PAD_CONFIRM[pane.dataset.pane], b = sel && $(sel);
+  if (pane && pane.dataset.pane === 'camgames' && cg.running && !(cg.game === 'curl' && cg.curl.phase === 'over')) {
+    padToast(cg.game === 'curl' ? 'Wait for your turn: then the right stick aims and A throws' : 'The game is running: B stops the ball, the Stop button ends the game'); return;
+  }
   if (b && !b.disabled) { b.click(); padToast(`A: ${b.textContent.trim()}`); }
 }
 function padNextColour() {
@@ -1680,6 +1709,21 @@ function padSpinCmd(now) {
   return { speed: s.speed, heading: Math.round((s.h0 + s.dir * 360 * k + 720) % 360) };
 }
 
+/* B11 curling with the controller: on your turn the right stick aims, hold A to charge (the rumble builds), release to throw */
+function padCurlTurn() {
+  if (!cg.running || cg.game !== 'curl' || cg.curl.phase !== 'aim') return false;
+  return curlNames()[cg.curl.turn] !== 'Claude';
+}
+function padCurlDefaultAim() {
+  const k = cg.curl, b = cgBall() || k.start; if (!b || !k.target) return 0;
+  const bu = rawToUser(b), tu = rawToUser(k.target); return (Math.atan2(tu.x - bu.x, tu.y - bu.y) / D2R + 360) % 360;
+}
+function padRumbleLevel(f) {
+  const gp = ctl.gp; if (!ctl.rumbleOn || !gp || !gp.vibrationActuator || typeof gp.vibrationActuator.playEffect !== 'function') return;
+  gp.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: 130, strongMagnitude: 0.1 + 0.9 * f, weakMagnitude: 0.2 + 0.6 * f }).catch(() => {});
+  ctl.rumbleUntil = performance.now() + 130;
+}
+
 /* the poll: called every animation frame */
 function pollGamepad() {
   const now = performance.now(), dt = Math.min(0.1, (now - (ctl.polledAt || now)) / 1000);
@@ -1696,6 +1740,24 @@ function pollGamepad() {
   const lx = padDz(p.axes[0] || 0), ly = padDz(p.axes[1] || 0), rx = padDz(p.axes[2] || 0), ry = padDz(p.axes[3] || 0);
   const rt = value(BTN.RT) > 0.05 ? value(BTN.RT) : 0, lt = value(BTN.LT) > 0.05 ? value(BTN.LT) : 0;
 
+  // ---- curling turn (B11): right stick aims, A charges and throws ----
+  const curling = padCurlTurn();
+  if (!curling) cg.curl.padAim = null;
+  else {
+    const k = cg.curl, key = `${k.end}:${k.stones.length}:${k.turn}`;
+    if (!k.padAim || k.padAim.key !== key) k.padAim = { key, heading: padCurlDefaultAim(), power: null, chargeAt: 0, buzzAt: 0 };
+    const a = k.padAim;
+    if (!director.on && rx) a.heading = (a.heading + rx * (pressed(BTN.LB) ? 12 : 45) * dt + 360) % 360;
+    if (down(BTN.A)) { a.chargeAt = now; a.power = 50; }
+    if (a.chargeAt && pressed(BTN.A)) {
+      let f = ((now - a.chargeAt) / 1600) % 2; if (f > 1) f = 2 - f;            // power sweeps up and back down: let go at the right moment
+      a.power = Math.round(50 + f * 180);
+      if (now - a.buzzAt > 120) { a.buzzAt = now; padRumbleLevel(f); }
+    }
+    if (a.chargeAt && up(BTN.A)) { const pw = a.power || 50, hd = a.heading; a.chargeAt = 0; a.power = null; curlThrow(k.turn, hd, pw); }
+    if (down(BTN.B)) { a.chargeAt = 0; a.power = null; }
+  }
+
   // ---- buttons (B02) ----
   if (down(BTN.B)) { ctl.trick.spin = null; ctl.turbo.until = 0; padTankOff(); stopDrive(); }
   if (pressed(BTN.B)) { state.pad.x = state.pad.y = 0; ctl.prev = p.buttons.map(b => b.pressed); return; }   // held B keeps it stopped
@@ -1705,12 +1767,14 @@ function pollGamepad() {
   else if (!pressed(BTN.VIEW)) { if (down(BTN.LEFT)) padMacroPlay('L'); if (down(BTN.RIGHT)) padMacroPlay('R'); }
   if (up(BTN.VIEW) && !ctl.viewUsed) padSetMode(PAD_MODES[(PAD_MODES.indexOf(ctl.mode) + 1) % PAD_MODES.length]);
   if (down(BTN.MENU)) padHelp();
-  if (down(BTN.UP)) padSpeedStep(10);
-  if (down(BTN.DOWN)) padSpeedStep(-10);
-  if (down(BTN.A)) padConfirm();
+  if (down(BTN.L3)) directorToggle();                                          // B10 camera director
+  if (down(BTN.UP)) director.on ? (director.zoom = Math.min(5, director.zoom * 1.25), padToast(`🎥 Zoom ×${director.zoom.toFixed(1)}`)) : padSpeedStep(10);
+  if (down(BTN.DOWN)) director.on ? (director.zoom = Math.max(1, director.zoom / 1.25), padToast(`🎥 Zoom ×${director.zoom.toFixed(1)}`)) : padSpeedStep(-10);
+  if (director.on) { const k = 700 / director.zoom * dt; director.px += rx * k; director.py += ry * k; }
+  if (down(BTN.A) && !curling) padConfirm();
   if (down(BTN.X)) padNextColour();
   if (down(BTN.RB)) padTurbo();
-  if (down(BTN.R3)) { $('#btnSetForward').click(); ctl.racing.heading = 0; ctl.aimHeading = null; padToast('This way is now forward'); }
+  if (down(BTN.R3)) { if (director.on) directorReset(); else { $('#btnSetForward').click(); ctl.racing.heading = 0; ctl.aimHeading = null; padToast('This way is now forward'); } }
   // LT tap = drift spin (B09): pressed and released within 250 ms while moving and turning
   const ltOn = value(BTN.LT) > 0.5, ltWas = !!ctl.prev.ltOn;
   if (ltOn && !ltWas) { ctl.trick.ltAt = now; ctl.trick.ltSpeed = state.lastSent.speed; ctl.trick.ltTurn = ctl.mode === 'racing' ? lx : (Math.hypot(lx, ly) > 0.5 ? (lx || 1) : 0); }
@@ -1728,7 +1792,7 @@ function pollGamepad() {
   if (ctl.mode === 'racing') {                                 // B04
     state.pad.x = state.pad.y = 0;
     const r = ctl.racing; if (r.heading === null) r.heading = state.lastHeading;
-    const idle = rt < 0.05 && lt < 0.3, steer = lx + (idle ? rx : 0);
+    const idle = rt < 0.05 && lt < 0.3, steer = lx + (idle && !director.on && !curling ? rx : 0);
     r.heading = (r.heading + steer * PAD_TURN_RATE * dt + 360) % 360;
     const max = padMax(), lo = boost.on ? Math.min(boost.min, max) : 0;
     let speed = 0, heading = r.heading;
@@ -1752,7 +1816,7 @@ function pollGamepad() {
     else if (t.heading === null) t.heading = state.lastHeading;
     state.pad.x = state.pad.y = 0; state.padCmd = { speed: tSpeed, heading: t.heading, manual: true, at: now }; return;
   }
-  if (mag === 0 && Math.abs(rx) > 0) {                         // B05 right-stick aim: turn on the spot
+  if (mag === 0 && Math.abs(rx) > 0 && !director.on && !curling) {   // B05 right-stick aim: turn on the spot
     if (ctl.aimHeading === null || now > ctl.aimingUntil + 400) ctl.aimHeading = state.lastHeading;
     if (now > ctl.aimingUntil && sphero.connected) sphero.setBackLED(255);
     ctl.aimHeading = (ctl.aimHeading + rx * PAD_TURN_RATE * dt + 360) % 360; ctl.aimingUntil = now + 900;
@@ -2971,7 +3035,7 @@ $('#btnCamPick').onclick = () => { cam.picking = !cam.picking; $('#btnCamPick').
 $('#btnCamCalClear').onclick = () => { cam.H = cam.Hinv = cam.rms = cam.calPts = cam.calPairs = null; cam.trail = []; store.set('cam.cal', null); camStatus(); pathDirty = true; };
 function camViewToVideo(e) {
   const c = $('#camView'), r = c.getBoundingClientRect(), vw = cam.video.videoWidth || 16, vh = cam.video.videoHeight || 9;
-  const sc = Math.min(r.width / vw, r.height / vh), ox = (r.width - vw * sc) / 2, oy = (r.height - vh * sc) / 2;
+  const fit = Math.min(r.width / vw, r.height / vh), { sc, ox, oy } = cam.view || { sc: fit, ox: (r.width - vw * fit) / 2, oy: (r.height - vh * fit) / 2 };
   return [(e.clientX - r.left - ox) / sc, (e.clientY - r.top - oy) / sc];
 }
 $('#camView').addEventListener('click', e => {
@@ -3074,7 +3138,8 @@ const maskCanvas = document.createElement('canvas');
 function camDraw() {
   const c = $('#camView'); if (!c.offsetParent) return;
   const { g, w, h } = sizeCanvas(c), v = cam.video, vw = v.videoWidth || 16, vh = v.videoHeight || 9;
-  const sc = Math.min(w / vw, h / vh), ox = (w - vw * sc) / 2, oy = (h - vh * sc) / 2;
+  const fit = Math.min(w / vw, h / vh), { sc, ox, oy } = directorApply({ sc: fit, ox: (w - vw * fit) / 2, oy: (h - vh * fit) / 2 }, w, h, vw, vh);
+  cam.view = { sc, ox, oy };
   g.fillStyle = '#0b0d11'; g.fillRect(0, 0, w, h);
   g.drawImage(v, ox, oy, vw * sc, vh * sc);
   const P = (x, y) => [ox + x * sc, oy + y * sc];
@@ -3125,6 +3190,7 @@ function camDraw() {
     }
   }
   camDrawDriving(g, P);
+  directorBadge(g, w);
   if (camFresh()) {
     const [px, py] = P(cam.det.x, cam.det.y), rr = Math.max(9, cam.det.r * sc + 6);
     g.strokeStyle = '#f5b84b'; g.lineWidth = 2.5; g.beginPath(); g.arc(px, py, rr, 0, Math.PI * 2); g.stroke();
@@ -3718,7 +3784,8 @@ function curlStartGame() {
 }
 function curlAnnounce() {
   const c = cg.curl, n = curlNames(), k = `(${c.stones.filter(s => s.who === c.turn).length + 1} of ${curlThrowsEach()})`;
-  c.msg = n[c.turn] === 'You' ? `Your throw ${k}: drag from the ball` : n[c.turn] === 'Claude' ? `Claude's throw ${k}: Claude is thinking…` : `${n[c.turn]}'s throw ${k}: drag from the ball`;
+  const pad = ctl.id ? ', or use the controller (right stick aims, hold A to charge, let go to throw)' : '';
+  c.msg = n[c.turn] === 'You' ? `Your throw ${k}: drag from the ball${pad}` : n[c.turn] === 'Claude' ? `Claude's throw ${k}: Claude is thinking…` : `${n[c.turn]}'s throw ${k}: drag from the ball${pad}`;
   $('#cgInfo').textContent = c.msg;
 }
 const curlDist = p => Math.hypot(p.x - cg.curl.target.x, p.y - cg.curl.target.y);
@@ -3824,6 +3891,22 @@ function curlDraw(g, P, pxPerCm, now) {
     g.fillStyle = '#111'; g.font = '700 10px system-ui'; g.textAlign = 'center'; g.fillText(String(s.n), q[0], q[1] + 3.5);
     g.font = '600 11px system-ui'; g.fillStyle = 'rgba(0,0,0,.6)'; const t = `${s.d.toFixed(1)} cm`, tw = g.measureText(t).width; g.fillRect(q[0] - tw / 2 - 3, q[1] - r - 17, tw + 6, 14); g.fillStyle = CURL_COL[s.who]; g.fillText(t, q[0], q[1] - r - 6);
   }
+  if (k.padAim && !k.aim) {                                         // B11: the controller's aim (and power while charging)
+    const b = cgBall(), a = k.padAim;
+    if (b && map.origin) {
+      const bu = rawToUser(b), L = a.power ? (a.power - 50) / 1.6 : 30;
+      const tip = userToRaw({ x: bu.x + Math.sin(a.heading * D2R) * L, y: bu.y + Math.cos(a.heading * D2R) * L }), qb = P(b), qt = P(tip);
+      if (qb && qt) {
+        const f = a.power ? (a.power - 50) / 180 : 0;
+        g.strokeStyle = a.power ? `hsl(${120 - f * 120},90%,55%)` : 'rgba(255,255,255,.85)'; g.lineWidth = a.power ? 4 : 2.5;
+        if (!a.power) g.setLineDash([7, 6]);
+        g.beginPath(); g.moveTo(...qb); g.lineTo(...qt); g.stroke(); g.setLineDash([]);
+        const ang = Math.atan2(qt[1] - qb[1], qt[0] - qb[0]); g.beginPath(); g.moveTo(...qt); g.lineTo(qt[0] - 14 * Math.cos(ang - .4), qt[1] - 14 * Math.sin(ang - .4)); g.lineTo(qt[0] - 14 * Math.cos(ang + .4), qt[1] - 14 * Math.sin(ang + .4)); g.closePath(); g.fillStyle = g.strokeStyle; g.fill();
+        g.font = '700 13px system-ui'; g.textAlign = 'left'; g.fillStyle = '#fff';
+        g.fillText(a.power ? `power ${a.power}` : '🎮 right stick aims · hold A to charge', qt[0] + 12, qt[1] - 8);
+      }
+    }
+  }
   if (k.aim && k.aim.to) {
     const b = cgBall(); const qb = b && P(b), qt = P(k.aim.to);
     if (qb && qt) {
@@ -3898,6 +3981,7 @@ function cgDraw(now) {
     }
   }
   if (cg.race.dragging && cg.view.sc) ({ sc, ox, oy } = cg.view);      // hold the view still while a track is being drawn
+  else ({ sc, ox, oy } = directorApply({ sc, ox, oy }, w, h, vw, vh));   // B10 camera director
   cg.view = { sc, ox, oy };
   g.fillStyle = '#0b0d11'; g.fillRect(0, 0, w, h); g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.drawImage(v, ox, oy, vw * sc, vh * sc); g.restore();
   const P = p => { const [u, vv, ww] = applyH(cam.H, p.x, p.y); return ww > 0 ? [ox + u * sc, oy + vv * sc] : null; };
@@ -3961,6 +4045,7 @@ function cgDraw(now) {
   if (!b) { g.textAlign = 'center'; g.fillStyle = '#f5b84b'; g.font = '13px system-ui'; g.fillText('The camera can\'t see the ball', w / 2, h - 12); }
   if (cg.follow.picking) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '13px system-ui'; g.fillText('Click the coloured card or toy on the floor', w / 2, 48); }
   if (cg.race.drawing && !cg.race.dragging) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '13px system-ui'; g.fillText('Drag a loop on the floor, ending where you started', w / 2, 48); }
+  directorBadge(g, w);
 }
 function cgTick(now) {
   if (!camReady()) { if (cg.running) cgStop(); cgDraw(now); return; }
@@ -4054,6 +4139,7 @@ function sightTick(now) {
     u0 = Math.max(0, u0); v0 = Math.max(0, v0); u1 = Math.min(vw, u1); v1 = Math.min(vh, v1);
     if (u1 > u0 && v1 > v0) { const zs = Math.min(w / (u1 - u0), h / (v1 - v0)); if (zs > sc) { sc = zs; ox = w / 2 - (u0 + u1) / 2 * sc; oy = h / 2 - (v0 + v1) / 2 * sc; } }
   }
+  ({ sc, ox, oy } = directorApply({ sc, ox, oy }, w, h, vw, vh));      // B10 camera director
   sight.view = { sc, ox, oy };
   g.fillStyle = '#07090c'; g.fillRect(0, 0, w, h);
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.drawImage(v, ox, oy, vw * sc, vh * sc);
@@ -4132,7 +4218,7 @@ function sightTick(now) {
     g.strokeStyle = '#3ecf8e'; g.lineWidth = 2; g.strokeRect(a[0] - 3, a[1] - 3, b[0] - a[0] + 6, b[1] - a[1] + 6);
     label(`${o.id} ${o.colour}${o.floor ? ` @ ${Math.round(o.floor.x)},${Math.round(o.floor.y)}` : ''}`, (a[0] + b[0]) / 2, a[1] - 7, '#3ecf8e');
   }
-  g.restore();
+  g.restore(); directorBadge(g, w);
   const me = robotMapPos();
   $('#sightInfo').textContent = !camReady() ? 'Calibrate the camera to see the floor grid.' :
     `grid ${gridStep} cm (map cm, +y = heading 0) · ball ${me ? `${round1(me.x)}, ${round1(me.y)}` : 'not seen'} · ${sight.objects.length} coloured object${sight.objects.length === 1 ? '' : 's'}` + (state.mode ? ` · ${MODE_NAMES[state.mode] || state.mode}` : '');
@@ -4210,7 +4296,7 @@ window.spheroAgent = {
       'calibrate() - measure the start-up boost for this surface · getBoost()',
       'camera() - webcam tracking status, camera position and drift · calibrateCamera(sizeCm) · driveToPixel(x, y) · autoAim() · fences() (camera must be turned on by the user)',
       'DRIVING BY SIGHT (camera on + calibrated): look(seconds=60, floorZoom=false) opens a full-window annotated camera view and returns the ball, coloured objects and fences in map cm; take a screenshot to see it. lookClose() · objects() · goTo(x, y, speed) in map cm · goToObject(id, stopShortCm=auto, speed) · route([[x,y],...], speed)',
-      'controller() - the Xbox controller: connected, mode (arcade/racing/tank), turbo %, macros, trick score',
+      'controller() - the Xbox controller: connected, mode (arcade/racing/tank), turbo %, macros, trick score, camera director, curling aim',
       'stop() - stop everything (always allowed)',
       'Needs the user to have connected the robot and ticked "Allow Claude to control".',
     ].join('\n');
@@ -4318,7 +4404,9 @@ window.spheroAgent = {
     const m = ctl.macro;
     return { connected: !!ctl.id, name: ctl.id, mode: ctl.mode, precision: ctl.precision, turbo: Math.round(ctl.turbo.level * 100), tank: ctl.tank.active,
       macros: { left: m.slots.L.length > 1 ? +(m.slots.L[m.slots.L.length - 1].t / 1000).toFixed(1) : null, right: m.slots.R.length > 1 ? +(m.slots.R[m.slots.R.length - 1].t / 1000).toFixed(1) : null, recording: m.rec, playing: m.playing },
-      tricks: { on: ctl.trick.on, score: ctl.trick.score, best: ctl.trick.best }, rumble: ctl.rumbleOn && !!(ctl.gp && ctl.gp.vibrationActuator) };
+      tricks: { on: ctl.trick.on, score: ctl.trick.score, best: ctl.trick.best }, rumble: ctl.rumbleOn && !!(ctl.gp && ctl.gp.vibrationActuator),
+      director: { on: director.on, zoom: +director.zoom.toFixed(2), pan: [Math.round(director.px), Math.round(director.py)] },
+      curlingAim: cg.curl.padAim ? { heading: Math.round(cg.curl.padAim.heading), power: cg.curl.padAim.power } : null };
   },
   async stop() { stopDrive(); return 'stopped'; },
 };
