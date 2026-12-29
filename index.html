@@ -1137,7 +1137,8 @@ function selectViewRobot(id) {
   charts.forEach(c => c.clear());                          // don't mix two robots' readings in one chart
   const st = r.primary ? state : r.st;
   buildValueTable(st.activeFields || []);
-  showPower(st.voltage, r.primary ? null : 'not reported');
+  showPower(st.voltage, r.primary ? null : '…');
+  if (!r.primary && st.poll) st.poll();                    // fresh battery reading and state straight away
   $('#colCount').textContent = st.collisions || 0; $('#colLast').textContent = '';
   orientDirty = true; readInfo(); renderStats(); renderRobots(true);
 }
@@ -1211,7 +1212,7 @@ async function setupExtraRobot(r) {
     try { st.voltage = await sp.batteryVoltage(); if (viewR() === r) showPower(st.voltage); } catch {}
     if (viewR() === r) { try { const b = await sp.batteryState(); $('#batState').textContent = BATTERY_STATES[b] || `code ${b}`; } catch (e) { if (e.code) $('#batState').textContent = 'not reported'; } }
   };
-  await poll(); clearInterval(st.pollTimer); st.pollTimer = setInterval(poll, 5000);
+  st.poll = poll; await poll(); clearInterval(st.pollTimer); st.pollTimer = setInterval(poll, 5000);
 }
 function makeExtraRobot() {
   const team = ROBOT_TEAM[robots.length] || ROBOT_TEAM[ROBOT_TEAM.length - 1];
