@@ -139,6 +139,8 @@ The Mac app is a shell launcher (`mac/SpheroConsole`). It serves `Contents/Resou
 
 ## Ideas and backlog
 
+- **Backlog:** `docs/2027_NP_Backlog.md` is the working backlog (B01–B73, easiest first, with dependencies and status). Update the Status column as items are done. B47 (multi-robot core), B48 (input layer) and B51 (two-colour tracking) are the foundations.
+
 - **Two robots:** the owner now has a second Mini. Ideas are collected in `docs/IDEAS-TWO-ROBOTS.md`: the held-ball controller, two-player games, you vs Claude, co-operative modes, and the multi-robot groundwork plus a suggested order.
 - **Xbox controllers:** ideas in `docs/IDEAS-XBOX-CONTROLLER.md`: a control scheme with driving modes, rumble, two controllers for two balls (claim-a-ball), party and instructor modes, sofa mode, and an input layer that binds sources to robots. Today `pollGamepad()` reads only the first pad (left stick drives, B = STOP).
 
