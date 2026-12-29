@@ -4927,8 +4927,8 @@ window.spheroAgent = {
              bumps: map.hits.map(h => ({ x: round1(h.x), y: round1(h.y) })), path };
   },
   async getLog(n = 30) { return [...logEl.children].slice(-num(n, 30)).map(d => d.textContent).join('\n'); },
-  run: (code, robot) => { agentOnlyA(robot, 'Scripts (run)'); return agentRun(String(code)); },
-  roll(h, s, ms, robot) {
+  run: async (code, robot) => { agentOnlyA(robot, 'Scripts (run)'); return agentRun(String(code)); },
+  async roll(h, s, ms, robot) {
     const R = agentRobot(robot);
     if (R.primary) return agentRun(`await roll(${num(h)}, ${num(s, 60)}${ms === undefined ? '' : ', ' + num(ms)});`, `roll ${num(h)}° at ${num(s, 60)}`);
     const t = clamp(num(ms, 1000), 0, 30000);
@@ -4936,20 +4936,20 @@ window.spheroAgent = {
       try { extraSend(R, num(s, 60), num(h), sig); await abortableDelay(t, sig); } finally { if (R.sphero.connected) extraSend(R, 0, R.st.lastHeading); }
     });
   },
-  spin(deg, ms, robot) {
+  async spin(deg, ms, robot) {
     const R = agentRobot(robot);
     if (R.primary) return agentRun(`await spin(${num(deg, 360)}, ${num(ms, 1000)});`);
     const d = num(deg, 360), t = clamp(num(ms, 1000), 60, 30000), steps = Math.max(1, Math.round(t / 60)), h0 = R.st.lastHeading;
     return agentOnExtra(R, `spin ${d}° in ${t} ms`, async sig => { for (let i = 1; i <= steps; i++) { extraSend(R, 0, h0 + d * i / steps, sig); await abortableDelay(t / steps, sig); } });
   },
-  setColor(c, robot) {
+  async setColor(c, robot) {
     const R = agentRobot(robot);
     if (R.primary) return agentRun(`await setColor(${JSON.stringify(String(c))});`);
     needAgent(); const hex = rgbToHex(parseColor(String(c)));
     if (!setRobotColour(R, hex)) throw new Error(`that colour is too close to another robot's (each robot needs its own colour)`);
     return Promise.resolve({ ok: true, robot: R.id, colour: robotColour(R) });
   },
-  setTailLight(v, robot) {
+  async setTailLight(v, robot) {
     const R = agentRobot(robot);
     if (R.primary) return agentRun(`await setTailLight(${num(v)});`);
     needAgent(); R.st.backLed = clamp(Math.round(num(v)), 0, 255); R.sphero.setBackLED(R.st.backLed);
@@ -4961,8 +4961,8 @@ window.spheroAgent = {
     if (R.primary && state.mode) throw new Error(`robot A is busy (${MODE_NAMES[state.mode]}); call stop() first`);
     await robotSetForward(R); return { ok: true, robot: R.id, note: 'the way it faces now is heading 0' };
   },
-  driveTo: (x, y, sp, robot) => { agentOnlyA(robot, 'driveTo (the autopilot)'); return agentRun(`await driveTo(${num(x)}, ${num(y)}, ${num(sp, 60)});`); },
-  driveShape: (name, size, sp, robot) => { agentOnlyA(robot, 'driveShape (the autopilot)'); return agentRun(`await driveShape(${JSON.stringify(String(name))}, ${num(size, 50)}, ${num(sp, 60)});`); },
+  driveTo: async (x, y, sp, robot) => { agentOnlyA(robot, 'driveTo (the autopilot)'); return agentRun(`await driveTo(${num(x)}, ${num(y)}, ${num(sp, 60)});`); },
+  driveShape: async (name, size, sp, robot) => { agentOnlyA(robot, 'driveShape (the autopilot)'); return agentRun(`await driveShape(${JSON.stringify(String(name))}, ${num(size, 50)}, ${num(sp, 60)});`); },
   async explore(seconds = 60, robot) {
     agentOnlyA(robot, 'explore');
     needAgent(); if (!sphero.connected) throw new Error('no robot connected');

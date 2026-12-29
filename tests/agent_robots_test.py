@@ -136,11 +136,12 @@ async def main(args):
         dt = await ev("spheroAgent.driveTo(0, 0, 60, 'b')")
         run = await ev("spheroAgent.run('log(1)', 'b')")
         bad = await ev("spheroAgent.roll(0, 50, 100, 'c')")
+        rejects = await js("spheroAgent.driveTo(0, 0, 60, 'b').then(() => 'resolved', e => 'rejected')")   # an error is a rejected Promise, never a throw
         rs = await ev('spheroAgent.robots()')
         hlp = await js('spheroAgent.help()')
         check("the map, autopilot, camera and scripts say they are robot A's for now; an unknown robot is refused",
               'robot A for now' in dt.get('error', '') and 'robot A for now' in run.get('error', '') and 'No robot "c"' in bad.get('error', '')
-              and 'claudeDriving' in rs[1] and "'b'" in hlp,
+              and 'claudeDriving' in rs[1] and "'b'" in hlp and rejects == 'rejected',
               dt.get('error', '')[:90])
 
         check('no errors in the page', not errors, '; '.join(errors[:3]))
