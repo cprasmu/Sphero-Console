@@ -2694,7 +2694,7 @@ setInterval(() => { if ($('[data-pane="bumper"]') && $('[data-pane="bumper"]').o
    with the tail light facing you), and it streams attitude and accelerometer every 50 ms. Tilt is measured from
    where it was when you pressed Set forward. Dropping it (free fall or a hard jolt), or losing its signal, stops
    the runner until you press Set forward again. The held ball itself never gets a motor command. */
-const HELD = { INTERVAL: 50, DEAD: 0.15, FALL_G: 0.35, FALL_MS: 80, JOLT_G: 4, STALE_MS: 400 };
+const HELD = { INTERVAL: 50, DEAD: 0.15, FALL_G: 0.35, FALL_MS: 80, JOLT_G: 6, STALE_MS: 400 };   // a jolt of 4 g fired just picking the ball up
 function heldGroups() { return SENSORS.filter(g => g.id === 'att' || g.id === 'acc'); }
 async function streamHeld(r) {
   const L = buildFieldLayout(heldGroups());
@@ -2712,11 +2712,15 @@ async function heldStart(r) {
   for (const pc of ctl.pads.values()) if (pc.tank.active && pc.tank.robot === r) padTankOff(pc);
   stopRobot(r);
   Object.assign(held, { on: true, robot: r, armed: false, calib: null, vec: { x: 0, y: 0 }, lastAt: 0, fallAt: 0, prevStab: r.st.stab !== false, prevBack: r.st.backLed || 0, prevStreaming: state.streaming, note: '' });
-  try {
-    await r.sphero.setStabilization(false); r.st.stab = false;
-    r.st.backLed = 255; if (r.primary) applyBackLED(); else r.sphero.setBackLED(255);
-    await streamHeld(r);
-  } catch (e) { log('ERR', `held ball: ${e.message}`); }
+  // each step on its own, so one the firmware refuses can't block the others
+  held.rawOff = false;
+  try { await r.sphero.setStabilization(false); r.st.stab = false; }
+  catch (e) {                                               // some Minis refuse "stabilisation off" (bad command id):
+    try { await r.sphero.rawMotors(0, 0); held.rawOff = true; log('INFO', `held ball: ${robotMeta(r).label} doesn't take "stabilisation off", so its motors are switched off with a raw-motor stop instead`); }
+    catch (e2) { log('ERR', `held ball: couldn't switch ${robotMeta(r).label}'s motors off: ${e2.message}`); }
+  }
+  try { r.st.backLed = 255; if (r.primary) applyBackLED(); else await r.sphero.setBackLED(255); } catch (e) { log('ERR', `held ball: tail light: ${e.message}`); }
+  try { await streamHeld(r); } catch (e) { log('ERR', `held ball: tilt stream: ${e.message}`); }
   if (viewR() === r) syncAimLightsPanel();
   log('INFO', `held ball: ${robotMeta(r).label} is now a controller. Hold it with its tail light facing you and press Set forward.`);
   setTimeout(() => { if (held.on && held.robot === r && !held.calib) heldSetForward(); }, 600);   // zero it once the first samples are in
@@ -2729,11 +2733,11 @@ async function heldStop(why) {
   held.on = false; held.armed = false; held.vec = { x: 0, y: 0 };
   if (runner) stopRobot(runner);
   if (r && (r.primary ? sphero.connected : r.sphero.connected)) {
-    try {
-      r.st.stab = held.prevStab; await r.sphero.setStabilization(held.prevStab);
-      r.st.backLed = held.prevBack; if (r.primary) applyBackLED(); else r.sphero.setBackLED(held.prevBack);
-      if (r.primary) { if (held.prevStreaming) await startStreaming(); else await stopStreaming(); } else await streamExtra(r);
-    } catch (e) { log('ERR', `held ball: ${e.message}`); }
+    r.st.stab = held.prevStab;
+    if (held.rawOff) { try { await r.sphero.drive(0, r.st.lastHeading); } catch {} }   // a drive command brings its control system back
+    else { try { await r.sphero.setStabilization(held.prevStab); } catch (e) { log('ERR', `held ball: stabilisation: ${e.message}`); } }
+    try { r.st.backLed = held.prevBack; if (r.primary) applyBackLED(); else await r.sphero.setBackLED(held.prevBack); } catch (e) { log('ERR', `held ball: tail light: ${e.message}`); }
+    try { if (r.primary) { if (held.prevStreaming) await startStreaming(); else await stopStreaming(); } else await streamExtra(r); } catch (e) { log('ERR', `held ball: sensors: ${e.message}`); }
     if (viewR() === r) syncAimLightsPanel();
   }
   held.robot = null;

@@ -29,7 +29,7 @@
       else if(k===0x1607){ this.bot.raw=null; this.bot.cmdS=data[0]; this.bot.cmdH=(data[1]<<8)|data[2]; }
       else if(k===0x1601){ const sg=m=>m===1?1:m===2?-1:0; const l=sg(data[0])*data[1], r=sg(data[2])*data[3]; this.bot.raw=(l||r)?{l,r}:null; this.bot.rawLog=(this.bot.rawLog||[]).concat([[l,r]]); if(!l&&!r) this.bot.cmdS=0; }
       else if(k===0x1a0e){ this.bot.leds.push(data.join(',')); }
-      else if(k===0x160c){ this.bot.stab=data[0]; }
+      else if(k===0x160c){ if(this.bot.noStab) err=2; else this.bot.stab=data[0]; }   // __bots[i].noStab = true: refuse it like some real Minis
       else if(k===0x1301){ this.bot.slept=true; setTimeout(()=>this.bot.dev.gatt.disconnect(),300); }
       else if(k===0x1800){ const interval=(data[0]<<8)|data[1]; const mask=((data[3]<<24)>>>0)+(data[4]<<16)+(data[5]<<8)+data[6]; this._stream(interval,mask); }
       this._notify(enc(0x09,did,cid,seq,err,resp)); }

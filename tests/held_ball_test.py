@@ -156,6 +156,21 @@ async def main(args):
         check('holding Blue drives Green; Blue can\'t be driven meanwhile; afterwards Blue streams its usual sensors again', hb['holding'] == 'a' and hb['drives'] == 'b' and moved(c0[1], c1[1]) > 15 and moved(c0[0], c1[0]) < 1
               and 'being held' in str(script) and fields_a2 == fields_a and await js('__bots[0].stab') == 1, f"Green moved {moved(c0[1], c1[1]):.0f} cm; script: {str(script)[:60]}")
 
+        # --- a Mini that refuses "stabilisation off" (seen on a real one): the rest still happens ---
+        await js('__bots[1].noStab = true; __bots[1].raw = null')
+        n = await js('__bots[1].leds.length')
+        await pg.select_option('#heldPick', 'b')
+        await wait(1000)
+        hb = await ev('spheroAgent.heldBall()')
+        leds = await js(f'__bots[1].leds.slice({n})')
+        raw_log = await js('JSON.stringify(__bots[1].rawLog || [])')
+        fields = await js("robots[1].st.activeFields.map(f => f.key).join()")
+        await pg.select_option('#heldPick', 'off')
+        await wait(800)
+        check('a Mini that refuses "stabilisation off" still gets its tail light, fast tilt stream and motors off (raw stop)', hb['armed'] and '0,1,255' in leds and '[0,0]' in raw_log and fields == 'pitch,roll,yaw,accX,accY,accZ',
+              f"raw {raw_log[-20:]}, fields {fields}")
+        await js('__bots[1].noStab = false')
+
         # --- Sleep and Disconnect act on both ---
         await pg.click('#btnSleep')
         await wait(900)
