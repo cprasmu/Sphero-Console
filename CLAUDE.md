@@ -110,6 +110,8 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
   - `pollGamepad()` reads every pad each frame and calls `pollPad(pc, gp)`. `driveTick()` calls `driveRobot(r)` for every robot; a robot with no input bound to it is left alone.
   - After `stopDrive()`, `pc.hold` keeps a controller from restarting its robot until its sticks and triggers are let go.
   - The Controllers card: `renderControllers()`, `drawControllers()` (live sticks, triggers, A B X Y, turbo). `inputsFor(r)` feeds the Robots card's "driven by".
+- **Held ball (B41):** `held` (declared early, next to `sendDrive`) and `isHeld(r)`. `heldStart(r)` turns stabilisation off, the tail light on and streams `heldGroups()` (attitude + accelerometer) every 50 ms via `streamHeld()`; `streamExtra()`/`startStreaming()` keep that stream while it's held. `heldSample()` (called from both sensor handlers) turns tilt into `held.vec` (the Tilt game's signs, `held.cfg`), and disarms on free fall (< 0.35 g for 80 ms) or a jolt (> 4 g); a 100 ms timer disarms on a stale stream. `srcRobot('held')` is "the other ball" for `auto`, and no source ever resolves to the held ball; `sendDrive`, `robotSend`, `padTank`, `extraSend` and scripts' `needBot` refuse to drive it. `heldStop()` restores everything.
+- **Header:** `renderHeader()` lists every connected robot; Sleep and Disconnect loop over `liveRobots()`.
 - **Bumper cars (B14):** `bumper` state; `bumperCollision(r, d)` is called from both robots' collision handlers and pairs them within `BC.PAIR_MS`; `bumperHit()` judges by `bcSpeed()` (max measured speed in the 600 ms before, from `bumper.hist`; falls back to the commanded speed). `bumperLed(r, now)` is the game's colour: robot A's goes through `ledDesired()`, extra robots get it from the game's 100 ms loop. `bumperEnd()` flashes the winner, then `bumperRestoreLeds()`.
 - **Keys:** Space = `stopDrive()` (every robot); Tab = `swapDriveRobot()` (only with two robots connected, otherwise normal focus). `endAiming(r)` clears `st.aiming`; `driveTick` calls it when you steer an aiming robot.
   - `showSample()` feeds the value table, charts, recording and 3D view. `showPower()` feeds the Power panel.
@@ -147,6 +149,7 @@ python3 tests/multi_robot_test.py      # 20 checks for two robots in one page (B
 python3 tests/controllers_test.py      # 11 checks for the input layer and two controllers (B48), about 1 minute
 python3 tests/agent_robots_test.py     # 8 checks for Claude's robot parameter (B13), about 1 minute
 python3 tests/bumper_test.py           # 10 checks for bumper cars (B14), about 1 minute
+python3 tests/held_ball_test.py        # 11 checks for the held ball, header, Sleep and Disconnect (B41), about 1 minute
 ```
 
 How the simulator works:

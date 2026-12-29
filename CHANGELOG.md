@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: held ball steers the other (backlog B41)
+- **Held ball** in the Controllers card: pick the ball you'll hold, and tilting it drives the other ball. Tilt away to go forward, sideways to turn; hold it level to stop. **Full speed at** sets the tilt for full speed (25° by default), and there are Flip ↔ / ↕ boxes.
+- The held ball's stabilisation turns off (so its motors don't fight your hand), its tail light comes on (hold it with the tail light facing you), and it streams tilt and the accelerometer every 50 ms. **Set forward** makes the way you're holding it "level".
+- **Safety:** dropping the held ball (free fall), a hard knock, or losing its signal stops the other ball until you press Set forward again. Nothing can drive the ball in your hand: not the keys, a controller, a script or Claude. A live dot shows where you're steering.
+- Choosing "Hold: nothing" gives the ball its stabilisation, tail light and usual sensors back. Either robot can be the held one.
+- The Robots card shows "driven by held Green"; new `spheroAgent.heldBall()`.
+- **The header lists every connected robot**, each with its colour, and **Sleep** and **Disconnect** now act on all of them.
+- The simulator can tilt and drop a ball (`__bots[i].pitch`, `.roll`, `.acc`), and records stabilisation and sleep. New `tests/held_ball_test.py`.
+
 ## Unreleased: bumper cars (backlog B14)
 - A new **Bumper cars** tab for two robots, no camera needed. Each ball's light shows its lives (1, 2, 3 or 5): bright when full, dimmer as they go, blinking on the last one.
 - A hit counts when both balls report a collision within about a quarter of a second, so walls don't count. The faster ball (its measured speed just before the bump) wins and the slower one loses a life; at about the same speed it's head-on and both do. A **Hard hit** setting sets how fast the faster ball must be going.

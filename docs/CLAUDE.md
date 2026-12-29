@@ -49,6 +49,7 @@ Every call returns a Promise. `spheroAgent.help()` lists everything in the page 
 | `goTo(x, y, speed)` | Drive to a floor point, in map cm → `{ arrived, missCm }` |
 | `goToObject(id, stopShortCm, speed)` | Drive up to an object seen by the camera |
 | `route([[x, y], …], speed)` | Follow a path through floor points |
+| `heldBall()` | The held-ball controller: which ball is held, what it drives, whether it's armed (a drop disarms it), its tilt in degrees and the steering it gives |
 | `bumperCars()` | The bumper cars game: running, countdown, each player's lives and wins, the winner, the last hits |
 | `curling()` · `curlThrow(heading, power)` | Curling: the game state, whose turn it is and the throw history; take Claude's throw (power 50–230) |
 | `robots()` | Every connected robot: id (`a`, `b`), name, colour, battery, position, which one the manual controls drive, and whether Claude is driving it |

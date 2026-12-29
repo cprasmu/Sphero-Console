@@ -64,7 +64,7 @@ The ideas in [IDEAS-TWO-ROBOTS.md](IDEAS-TWO-ROBOTS.md) and [IDEAS-XBOX-CONTROLL
 | B38 | Accessibility / one-button mode | Xbox Adaptive Controller support; one button means "go" while steering is automatic | S–M | 🎮 | — | To do |
 | B39 | Coach | After a curling end or a race, Claude reviews the recorded history and suggests better lines and power | S–M | 🤖 | — | To do |
 | B40 | Treasure hunt master | Claude hides "treasure" at a spot it saw in the picture and gives clues | S–M | 🤖 📷 | — | To do |
-| B41 | **Held ball: tilt to drive** | Hold one Mini (stabilisation off, fast attitude stream) to steer the other; set forward; stop if dropped | S–M | ⚪⚪ ✋ | B47 | To do |
+| B41 | **Held ball: tilt to drive** | Hold one Mini (stabilisation off, fast attitude stream) to steer the other; set forward; stop if dropped | S–M | ⚪⚪ ✋ | B47 | In review (branch `feature/held-ball-B41`) |
 | B42 | Keep-apart guard | Each ball is a moving keep-out fence for the other, unless a game wants contact | S–M | ⚪⚪ | B47 (B51 for camera) | To do |
 | B43 | Follow the leader | Drive one ball; the other follows its path a fixed distance behind | S–M | ⚪⚪ | B47 (B51 better) | To do |
 | B44 | Collision physics | Run the balls together at known speeds; compare both accelerometers' jolts | S–M | ⚪⚪ | B47 | To do |
