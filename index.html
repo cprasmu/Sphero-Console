@@ -1187,7 +1187,7 @@ async function setupExtraRobot(r) {
 function makeExtraRobot() {
   const team = ROBOT_TEAM[robots.length] || ROBOT_TEAM[ROBOT_TEAM.length - 1];
   const r = { id: team.id, primary: false, team, sphero: new Sphero(), st: newRobotState() };
-  r.sphero.addEventListener('log', e => { if (e.detail.dir !== 'INFO' || /anti-DoS/.test(e.detail.text)) return; log(e.detail.dir, `[${robotMeta(r).label}] ${e.detail.text}`); });
+  r.sphero.addEventListener('log', e => { if (/anti-DoS/.test(e.detail.text)) return; log(e.detail.dir, `[${robotMeta(r).label}] ${e.detail.text}`); });   // its errors show in the log too
   r.sphero.addEventListener('async', e => {
     const p = e.detail;
     if (p.did === DEV.SENSOR && p.cid === 0x02) extraSensorPacket(r, p.data);
