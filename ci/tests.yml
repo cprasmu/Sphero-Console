@@ -26,3 +26,5 @@ jobs:
         run: python tests/gamepad_camera_test.py
       - name: Two robots test
         run: python tests/multi_robot_test.py
+      - name: Controllers test (two simulated controllers)
+        run: python tests/controllers_test.py
