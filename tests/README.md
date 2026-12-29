@@ -18,6 +18,7 @@ python3 tests/gamepad_camera_test.py         # controller + camera: camera direc
 python3 tests/multi_robot_test.py            # two robots in one page (B47)
 python3 tests/controllers_test.py            # input layer, two controllers and the Controllers card (B48)
 python3 tests/agent_robots_test.py           # Claude's robot parameter (B13)
+python3 tests/bumper_test.py                 # bumper cars (B14)
 python3 tests/smoke_test.py --headed         # watch it in a browser window
 python3 tests/smoke_test.py --screenshots    # also refresh docs/images
 python3 tests/smoke_test.py --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
