@@ -25,7 +25,16 @@
   .pill.ok { color: var(--ok); border-color: #2c5a45; }
   .pill.busy { color: var(--warn); border-color: #5c4a26; }
   .pill.bad { color: var(--bad); border-color: #5c2e2e; }
-  #cgRaceRow[hidden], #cgFollowRow[hidden], #cgCurlRow[hidden] { display: none; }
+  #cgRaceRow[hidden], #cgFollowRow[hidden], #cgCurlRow[hidden], #padRow[hidden] { display: none; }
+  .padbox { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0 8px; }
+  .meter { display: inline-block; width: 80px; height: 8px; background: #1d222b; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+  .meter > span { display: block; height: 100%; width: 100%; background: var(--accent); transition: width .1s; }
+  #padHelp { position: fixed; inset: 0; z-index: 210; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+  #padHelp[hidden] { display: none; }
+  #padHelp .card { max-width: 620px; width: calc(100% - 40px); }
+  .padmap { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .padmap th { text-align: left; white-space: nowrap; padding: 4px 10px 4px 0; color: var(--muted); font-weight: 600; vertical-align: top; }
+  .padmap td { padding: 4px 0; border-bottom: 1px solid var(--line); }
   #sight { position: fixed; inset: 0; z-index: 200; background: #07090c; display: flex; flex-direction: column; }
   #sight[hidden] { display: none; }
   #sight .bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #11151b; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -117,6 +126,29 @@
 </style>
 </head>
 <body>
+<div id="padHelp" hidden>
+  <div class="card">
+    <h2>Xbox controller <span class="right"><button class="small" id="padHelpClose">Close (Esc)</button></span></h2>
+    <table class="padmap">
+      <tr><th>Left stick</th><td><b>Arcade</b>: point the way to go, push further to go faster · <b>Racing</b>: steer · <b>Tank</b>: left motor</td></tr>
+      <tr><th>Right stick</th><td>Turn on the spot (Arcade, and Racing while stopped) · <b>Tank</b>: right motor</td></tr>
+      <tr><th>Right stick click</th><td>Set the way the ball faces as forward</td></tr>
+      <tr><th>RT / LT</th><td><b>Racing</b>: throttle / brake; keep holding LT when stopped to reverse</td></tr>
+      <tr><th>LT quick tap</th><td>While driving and turning: spin! (tick Tricks to score them)</td></tr>
+      <tr><th>LB (hold)</th><td>Precision: a third of the max speed</td></tr>
+      <tr><th>RB</th><td>Turbo burst (uses a third of the meter; it refills slowly)</td></tr>
+      <tr><th>B</th><td><b>STOP</b>, always</td></tr>
+      <tr><th>A</th><td>Confirm: the main button of the open Play tab (Go, Play, Start…)</td></tr>
+      <tr><th>X</th><td>Next light colour (not while the camera is tracking the ball)</td></tr>
+      <tr><th>D-pad ▲ ▼</th><td>Max speed up / down</td></tr>
+      <tr><th>D-pad ◀ ▶</th><td>Play the macro saved on that side</td></tr>
+      <tr><th>View + ◀ / ▶</th><td>Record a macro on that side; press again to save it</td></tr>
+      <tr><th>View</th><td>Switch mode: Arcade → Racing → Tank</td></tr>
+      <tr><th>Menu</th><td>Show / hide this help</td></tr>
+    </table>
+    <p class="hint">Chrome only reads the controller in the tab that's in front. If it's paired with an Xbox too, the Xbox may take it back when it's switched on.</p>
+  </div>
+</div>
 <div id="sight" hidden>
   <div class="bar"><b>What Claude sees</b><span class="muted" id="sightInfo"></span><span style="flex:1"></span>
     <label class="chk"><input type="checkbox" id="sightLabels" checked> Grid numbers</label>
@@ -151,8 +183,18 @@
       <div class="row"><button class="small" id="btnCalibrate">Calibrate for this surface</button></div>
       <p class="hint" id="boostInfo" style="margin:-2px 0 8px"></p>
       <div class="row"><label for="tilt">Phone tilt</label><input id="tilt" type="checkbox"><span class="hint" id="tiltInfo" style="flex:1">Steer by tilting this phone or tablet</span></div>
+      <div class="padbox">
+        <div class="row" style="gap:8px;margin-bottom:4px"><span id="padName" class="muted" style="flex:1">🎮 No controller. Pair an Xbox controller over Bluetooth, then press any button on it.</span><button class="small" id="btnPadHelp">Controller help</button></div>
+        <div class="row" id="padRow" hidden style="gap:8px;flex-wrap:wrap">
+          <select id="padMode" title="View button switches mode"><option value="arcade">Arcade</option><option value="racing">Racing</option><option value="tank">Tank</option></select>
+          <span class="muted" title="RB: a burst of speed. The meter refills slowly.">Turbo</span><span class="meter"><span id="padTurbo"></span></span>
+          <label class="chk"><input type="checkbox" id="padRumble" checked> Rumble</label>
+          <label class="chk" title="A quick LT tap while driving and turning makes the ball spin. Tricks mode scores them."><input type="checkbox" id="padTricks"> Tricks</label><span class="val" id="padTrickScore"></span>
+        </div>
+        <p class="hint" id="padStatus" style="margin:4px 0 0"></p>
+      </div>
       <button class="stopbtn danger" id="btnStop">STOP (Space)</button>
-      <p class="hint">Drag the pad, or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys. A connected gamepad's left stick also works.</p>
+      <p class="hint">Drag the pad, or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, or an Xbox controller (B always stops).</p>
     </section>
 
     <section class="card" id="orientCard">
@@ -852,7 +894,7 @@ const state = {
   sensorTimes: [], lastSample: {}, recording: [], unsupported: new Set(),
   echo: { last: null, sum: 0, n: 0 }, collisions: 0, collisionOn: false,
   lastHeading: 0, lastSent: { speed: 0, heading: 0 }, aiming: false,
-  keys: new Set(), joy: { active: false, x: 0, y: 0, id: null }, pad: { x: 0, y: 0 },
+  keys: new Set(), joy: { active: false, x: 0, y: 0, id: null }, pad: { x: 0, y: 0 }, padCmd: null,
   tilt: { on: false, calib: null, x: 0, y: 0, seen: false },
   mode: null, modeAC: null, lastDriveAt: 0, voltage: null,
   cam: { az: -35, el: 28 }, sphereStyle: 'solid',
@@ -1085,6 +1127,7 @@ async function pollPower() {
     const pct = Math.round(clamp((v - 3.5) / 0.7, 0, 1) * 100);
     $('#pct').textContent = pct + '%';
     const bar = $('#batBar'); bar.style.width = pct + '%'; bar.style.background = pct > 40 ? 'var(--ok)' : pct > 15 ? 'var(--warn)' : 'var(--bad)';
+    if (pct < 15 && !ctl.lowBatteryWarned) { ctl.lowBatteryWarned = true; padRumble('battery'); } else if (pct > 25) ctl.lowBatteryWarned = false;
     voltChart.push([v]);
     const vb = document.getElementById('v_battery'); if (vb) vb.textContent = v.toFixed(2);
   } catch (e) { if (!/timeout/.test(e.message)) log('ERR', e.message); }
@@ -1221,6 +1264,7 @@ function onCollision(d) {
   const card = $('#colCount').closest('.card'); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
   log('ASYNC', 'collision ' + txt);
   if ($('#ledCollision').checked) ledFlash([255, 0, 0], 350);
+  padRumble('bump');
   mapOnCollision();
   for (const fn of script.collisionHandlers) {
     try { const r = fn({ raw: d }); if (r && r.catch) r.catch(e => scriptLog('✗ in onCollision: ' + e.message, 'err')); }
@@ -1441,15 +1485,284 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { if (KEYMAP[e.code]) state.keys.delete(KEYMAP[e.code]); });
 window.addEventListener('blur', () => state.keys.clear());
 
-function pollGamepad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const p = [...pads].find(Boolean);
-  if (!p) { state.pad.x = state.pad.y = 0; return; }
-  let x = p.axes[0] || 0, y = p.axes[1] || 0;
-  if (Math.hypot(x, y) < 0.15) x = y = 0;
-  state.pad.x = x; state.pad.y = y;
-  if (p.buttons[1]?.pressed) stopDrive();
+/* ---------- Xbox / standard gamepad (Chrome's Gamepad API) ----------
+   Standard layout: buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT (triggers are analogue 0..1), 8 View, 9 Menu,
+   10 left-stick click, 11 right-stick click, 12-15 D-pad up/down/left/right; axes 0/1 left stick, 2/3 right stick.
+   Driving modes: arcade (left stick points the way), racing (RT/LT + steer), tank (each stick drives one motor).
+   Arcade and racing feed driveTick() → sendDrive(), so the start-up boost, fences and keep-in-view all apply.
+   Tank drives the motors directly and has its own fence / keep-in-view guard (padTankGuard). */
+const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD_MODES = ['arcade', 'racing', 'tank'], PAD_MODE_NAMES = { arcade: 'Arcade', racing: 'Racing', tank: 'Tank' };
+const PAD_DEAD = 0.15, PAD_TURN_RATE = 150 /* °/s */, TURBO_COST = 0.34, TURBO_REFILL = 0.1 /* per s */, TURBO_MS = 700;
+const PAD_COLOURS = ['#ff0000', '#ff8000', '#ffff00', '#00ff00', '#00ffff', '#0040ff', '#ff00ff', '#ffffff'];
+const PAD_CONFIRM = { path: '#btnPathGo', macro: '#btnMacroPlay', game: '#btnGame', camgames: '#cgStart', script: '#btnScriptRun' };
+const ctl = {
+  gp: null, id: null, prev: [], polledAt: 0, mode: store.get('pad.mode', 'arcade'), precision: false,
+  rumbleOn: store.get('pad.rumble', true), rumbleUntil: 0, lowBatteryWarned: false,
+  viewDownAt: 0, viewUsed: false, aimingUntil: 0, aimHeading: null,
+  racing: { heading: null, brakeAt: 0 },
+  turbo: { level: 1, until: 0, heading: null },
+  tank: { active: false, l: 0, r: 0, sentAt: 0, busy: false, guardAt: 0 },
+  macro: { slots: store.get('pad.macros', { L: [], R: [] }), rec: null, t0: 0, events: [], playing: null },
+  trick: { on: store.get('pad.tricks', false), ltAt: 0, ltSpeed: 0, spin: null, score: 0, combo: 0, lastAt: 0, best: store.get('pad.trickBest', 0) },
+  toast: '', toastUntil: 0,
+};
+const padDz = v => Math.abs(v) < PAD_DEAD ? 0 : (v - Math.sign(v) * PAD_DEAD) / (1 - PAD_DEAD);
+/* B01 precision: LB cuts the max speed to a third, but never below the speed the ball needs to keep rolling */
+function padMax() {
+  const m = +$('#maxSpeed').value;
+  return ctl.precision ? Math.min(m, Math.max(Math.round(m / 3), boost.on ? boost.min : 0)) : m;
 }
+function padToast(text, ms = 2200) { ctl.toast = text; ctl.toastUntil = performance.now() + ms; padStatus(); }
+/* B03 rumble: short effects, never stacked (a bump may cut in) */
+const PAD_FX = {
+  bump: [0.9, 0.4, 180], edge: [0.15, 0.6, 140], coin: [0, 0.7, 70], lap: [0.5, 0.5, 220], best: [1, 1, 420], offtrack: [0.6, 0.2, 300],
+  battery: [0.8, 0.2, 180], turbo: [0.4, 0.9, 260], empty: [0, 0.3, 60], trick: [0.7, 0.7, 120], saved: [0.3, 0.3, 90], test: [0.8, 0.8, 300],
+};
+function padRumble(kind) {
+  const fx = PAD_FX[kind], gp = ctl.gp, now = performance.now();
+  if (!fx || !ctl.rumbleOn || !gp || !gp.vibrationActuator || typeof gp.vibrationActuator.playEffect !== 'function') return false;
+  if (now < ctl.rumbleUntil && !['bump', 'test', 'empty'].includes(kind)) return false;
+  const [strong, weak, ms] = fx, play = () => gp.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {});
+  play(); if (kind === 'battery') setTimeout(play, ms + 120);
+  ctl.rumbleUntil = now + ms * (kind === 'battery' ? 2.5 : 1);
+  return true;
+}
+function padStatus() {
+  const box = $('#padStatus'); if (!box) return;
+  const now = performance.now(), m = ctl.macro, slot = s => m.slots[s].length > 1 ? `${(m.slots[s][m.slots[s].length - 1].t / 1000).toFixed(1)} s` : 'empty';
+  const bits = [];
+  if (ctl.toast && now < ctl.toastUntil) bits.push(ctl.toast);
+  else {
+    if (m.rec) bits.push(`● Recording into ${m.rec === 'L' ? '◀' : '▶'}: drive, then View + ${m.rec === 'L' ? '◀' : '▶'} again to save`);
+    else if (m.playing) bits.push(`▶ Playing macro ${m.playing === 'L' ? '◀' : '▶'} (move a stick to stop)`);
+    if (ctl.precision) bits.push('Precision (LB): max ' + padMax());
+    if (!m.rec && !m.playing) bits.push(`Macros: ◀ ${slot('L')} · ▶ ${slot('R')}`);
+  }
+  box.textContent = bits.join(' · ');
+}
+function padUI() {
+  const on = !!ctl.id;
+  $('#padName').textContent = on ? `🎮 ${ctl.id.replace(/\s*\(.*?Vendor.*?\)\s*/i, ' ').trim()}` : '🎮 No controller. Pair an Xbox controller over Bluetooth, then press any button on it.';
+  $('#padRow').hidden = !on; $('#padMode').value = ctl.mode; padStatus();
+}
+function padSetMode(mode) {
+  if (!PAD_MODES.includes(mode)) return;
+  if (ctl.mode === 'tank' && mode !== 'tank') padTankOff();
+  ctl.mode = mode; store.set('pad.mode', mode); $('#padMode').value = mode;
+  ctl.racing.heading = null; ctl.racing.brakeAt = 0;
+  padToast({ arcade: 'Arcade: the left stick points the way to go', racing: 'Racing: RT go, LT brake (hold when stopped to reverse), left stick steers', tank: 'Tank: left stick = left motor, right stick = right motor' }[mode], 3500);
+}
+$('#padMode').onchange = e => padSetMode(e.target.value);
+$('#padRumble').checked = ctl.rumbleOn;
+$('#padRumble').onchange = e => { ctl.rumbleOn = e.target.checked; store.set('pad.rumble', ctl.rumbleOn); if (ctl.rumbleOn && !padRumble('test')) padToast('This controller or browser doesn\'t offer rumble'); };
+$('#padTricks').checked = ctl.trick.on;
+$('#padTricks').onchange = e => { ctl.trick.on = e.target.checked; store.set('pad.tricks', ctl.trick.on); ctl.trick.score = 0; ctl.trick.combo = 0; padTrickUI(); };
+$('#btnPadHelp').onclick = () => padHelp();
+function padHelp(show) { const h = $('#padHelp'); h.hidden = show === undefined ? !h.hidden : !show; }
+$('#padHelpClose').onclick = () => padHelp(false);
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#padHelp').hidden) padHelp(false); });
+window.addEventListener('gamepaddisconnected', () => { if (ctl.id) padLost(); });
+function padLost() {
+  log('INFO', 'controller disconnected: stopping'); ctl.id = null; ctl.gp = null; ctl.prev = [];
+  if (ctl.macro.rec) padMacroRecord(ctl.macro.rec);
+  if (ctl.tank.active) padTankOff();
+  if (state.padCmd || state.pad.x || state.pad.y) stopDrive();
+  state.pad.x = state.pad.y = 0; state.padCmd = null; padUI();
+}
+
+/* B02 buttons */
+function padConfirm() {
+  const pane = document.querySelector('.tabpane:not([hidden])'), sel = pane && PAD_CONFIRM[pane.dataset.pane], b = sel && $(sel);
+  if (b && !b.disabled) { b.click(); padToast(`A: ${b.textContent.trim()}`); }
+}
+function padNextColour() {
+  if (typeof cam !== 'undefined' && cam.on && cam.tracking && cam.lockLed) { padToast('The camera is using the ball\'s light to track it, so X can\'t change the colour now'); return; }
+  const cur = $('#ledColor').value.toLowerCase(), i = PAD_COLOURS.indexOf(cur), next = PAD_COLOURS[(i + 1) % PAD_COLOURS.length];
+  setManualColor(next); padToast('Light colour ' + next);
+}
+function padSpeedStep(d) {
+  const s = $('#maxSpeed'); s.value = clamp(+s.value + d, +s.min, +s.max); $('#maxSpeedV').textContent = s.value; padToast('Max speed ' + s.value);
+}
+
+/* B07 turbo meter */
+function padTurbo() {
+  if (ctl.mode === 'tank') { padToast('Turbo works in Arcade and Racing'); return; }
+  const t = ctl.turbo;
+  if (t.level < TURBO_COST) { padRumble('empty'); padToast('Turbo recharging…'); return; }
+  t.level -= TURBO_COST; t.until = performance.now() + TURBO_MS; t.heading = null; padRumble('turbo');
+}
+function padTurboUI() { const el = $('#padTurbo'); if (el) { el.style.width = Math.round(ctl.turbo.level * 100) + '%'; el.style.background = ctl.turbo.level >= TURBO_COST ? 'var(--accent)' : 'var(--warn)'; } }
+
+/* B08 macro pad: two slots on the D-pad (◀ ▶). Hold View and press ◀/▶ to record; press again to save. */
+function padMacroRecord(slot) {
+  const m = ctl.macro;
+  if (m.rec === slot || m.rec) {
+    const s = m.rec; m.rec = null; padMacroCapture(0, state.lastHeading);
+    const first = m.events.findIndex(e => e.s > 0);
+    if (first < 0) { padToast('Nothing recorded (the ball didn\'t move)'); padStatus(); if (s === slot) return; }
+    else {
+      const t0 = m.events[first].t; m.slots[s] = m.events.slice(first).map(e => ({ ...e, t: e.t - t0 }));
+      store.set('pad.macros', m.slots); padRumble('saved'); padToast(`Saved to ${s === 'L' ? '◀' : '▶'}: ${(m.slots[s][m.slots[s].length - 1].t / 1000).toFixed(1)} s. Tap ${s === 'L' ? '◀' : '▶'} to play it.`, 3500);
+      if (s === slot) return;
+    }
+  }
+  if (state.mode === 'replay') stopAuto('stopped');
+  m.rec = slot; m.t0 = performance.now(); m.events = []; padStatus();
+}
+function padMacroCapture(speed, heading) { const m = ctl.macro; if (m.rec) m.events.push({ t: Math.round(performance.now() - m.t0), s: speed, h: heading }); }
+async function padMacroPlay(slot) {
+  const m = ctl.macro, ev = m.slots[slot];
+  if (m.rec) return;
+  if (state.mode === 'replay' && m.playing) { const was = m.playing; stopAuto('stopped'); if (was === slot) return; }
+  if (!sphero.connected) return;
+  if (!ev || ev.length < 2) { padToast(`Nothing on ${slot === 'L' ? '◀' : '▶'} yet. Hold View and press ${slot === 'L' ? '◀' : '▶'} to record.`, 3000); return; }
+  const ac = new AbortController(); takeControl('replay', ac); m.playing = slot; padStatus();
+  try {
+    const start = performance.now();
+    for (const e of ev) { const wait = e.t - (performance.now() - start); if (wait > 0) await abortableDelay(wait, ac.signal); autoDrive(e.s, e.h, true); }
+  } catch {} finally { if (sphero.connected) autoDrive(0, state.lastHeading, true); releaseControl('replay'); m.playing = null; padStatus(); }
+}
+
+/* B06 tank mode: raw motor power from each stick, with its own fence / keep-in-view guard */
+function padTankGuard() {
+  if (!fencesActive()) return false;
+  const p = posRaw(), s = state.lastSample; if (!p || !('velX' in s)) return false;
+  const q = { x: p.x + s.velX * 0.4, y: p.y + s.velY * 0.4 }, pq = fencePenalty(q), pp = fencePenalty(p);
+  const blocked = pq > 0 && pq >= pp - 0.5;
+  if (blocked && performance.now() - ctl.tank.guardAt > 1500) { ctl.tank.guardAt = performance.now(); padRumble('edge'); log('INFO', 'tank: stopped the motors at a fence / the edge of the camera picture'); }
+  return blocked;
+}
+function padTank(l, r, now) {
+  const t = ctl.tank;
+  if (!sphero.connected || state.aiming) return;
+  const max = padMax(); let L = Math.round(l * max), R = Math.round(r * max);
+  if (!t.active) {
+    if (!L && !R) return;
+    if (state.mode && state.mode !== 'game') stopAuto('stopped: you took manual control');
+    if (state.mode) return;
+    t.active = true; t.l = t.r = 0; log('INFO', 'tank mode: driving the two motors directly');
+  }
+  if ((L || R) && padTankGuard()) L = R = 0;
+  if (t.busy || ((L === t.l && R === t.r) && now - t.sentAt < 900)) return;
+  t.busy = true; t.l = L; t.r = R; t.sentAt = now;
+  sphero.rawMotors(L, R).catch(e => log('ERR', e.message)).finally(() => { t.busy = false; });
+}
+function padTankOff() {
+  const t = ctl.tank; if (!t.active) return;
+  t.active = false; t.l = t.r = 0;
+  if (sphero.connected) sphero.rawMotors(0, 0).then(() => sphero.drive(0, state.lastHeading)).catch(() => {});
+}
+
+/* B09 drift tricks: a quick LT tap while driving and turning throws the ball into a full spin */
+function padTrickUI() {
+  const t = ctl.trick, el = $('#padTrickScore');
+  if (el) el.textContent = t.on ? `★ ${t.score}${t.combo > 1 ? ` (×${t.combo})` : ''} · best ${t.best}` : '';
+}
+function padStartSpin(dir, speed, now) {
+  const t = ctl.trick, lo = boost.on ? boost.min : 40;
+  t.spin = { start: now, dur: 750, h0: state.lastHeading, dir: dir || 1, speed: Math.round(clamp(speed, lo + 15, 200)) };
+  padRumble('trick');
+}
+function padSpinCmd(now) {
+  const s = ctl.trick.spin; if (!s) return null;
+  const k = (now - s.start) / s.dur;
+  if (k >= 1) {
+    ctl.trick.spin = null;
+    const t = ctl.trick;
+    if (t.on) {
+      t.combo = now - t.lastAt < 2500 ? t.combo + 1 : 1; t.lastAt = now; t.score += t.combo;
+      if (t.score > t.best) { t.best = t.score; store.set('pad.trickBest', t.best); }
+      beep(880 + 110 * Math.min(t.combo, 6), 90); padTrickUI(); padToast(t.combo > 1 ? `Spin! Combo ×${t.combo}` : 'Spin!');
+    }
+    return null;
+  }
+  return { speed: s.speed, heading: Math.round((s.h0 + s.dir * 360 * k + 720) % 360) };
+}
+
+/* the poll: called every animation frame */
+function pollGamepad() {
+  const now = performance.now(), dt = Math.min(0.1, (now - (ctl.polledAt || now)) / 1000);
+  ctl.polledAt = now;
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const p = [...pads].find(g => g && g.connected !== false && g.mapping !== 'xr-standard');
+  state.padCmd = null;
+  ctl.turbo.level = Math.min(1, ctl.turbo.level + TURBO_REFILL * dt); padTurboUI();
+  if (!p) { if (ctl.id) padLost(); state.pad.x = state.pad.y = 0; return; }
+  if (ctl.id !== p.id) { ctl.id = p.id; ctl.prev = p.buttons.map(b => b.pressed); log('INFO', `controller connected: ${p.id}`); padUI(); }
+  ctl.gp = p;
+  const pressed = i => !!(p.buttons[i] && p.buttons[i].pressed), value = i => (p.buttons[i] && p.buttons[i].value) || 0;
+  const down = i => pressed(i) && !ctl.prev[i], up = i => !pressed(i) && ctl.prev[i];
+  const lx = padDz(p.axes[0] || 0), ly = padDz(p.axes[1] || 0), rx = padDz(p.axes[2] || 0), ry = padDz(p.axes[3] || 0);
+  const rt = value(BTN.RT) > 0.05 ? value(BTN.RT) : 0, lt = value(BTN.LT) > 0.05 ? value(BTN.LT) : 0;
+
+  // ---- buttons (B02) ----
+  if (down(BTN.B)) { ctl.trick.spin = null; ctl.turbo.until = 0; padTankOff(); stopDrive(); }
+  if (pressed(BTN.B)) { state.pad.x = state.pad.y = 0; ctl.prev = p.buttons.map(b => b.pressed); return; }   // held B keeps it stopped
+  const wasPrecise = ctl.precision; ctl.precision = pressed(BTN.LB); if (wasPrecise !== ctl.precision) padStatus();
+  if (down(BTN.VIEW)) { ctl.viewDownAt = now; ctl.viewUsed = false; }
+  if (pressed(BTN.VIEW) && (down(BTN.LEFT) || down(BTN.RIGHT))) { ctl.viewUsed = true; padMacroRecord(down(BTN.LEFT) ? 'L' : 'R'); }
+  else if (!pressed(BTN.VIEW)) { if (down(BTN.LEFT)) padMacroPlay('L'); if (down(BTN.RIGHT)) padMacroPlay('R'); }
+  if (up(BTN.VIEW) && !ctl.viewUsed) padSetMode(PAD_MODES[(PAD_MODES.indexOf(ctl.mode) + 1) % PAD_MODES.length]);
+  if (down(BTN.MENU)) padHelp();
+  if (down(BTN.UP)) padSpeedStep(10);
+  if (down(BTN.DOWN)) padSpeedStep(-10);
+  if (down(BTN.A)) padConfirm();
+  if (down(BTN.X)) padNextColour();
+  if (down(BTN.RB)) padTurbo();
+  if (down(BTN.R3)) { $('#btnSetForward').click(); ctl.racing.heading = 0; ctl.aimHeading = null; padToast('This way is now forward'); }
+  // LT tap = drift spin (B09): pressed and released within 250 ms while moving and turning
+  const ltOn = value(BTN.LT) > 0.5, ltWas = !!ctl.prev.ltOn;
+  if (ltOn && !ltWas) { ctl.trick.ltAt = now; ctl.trick.ltSpeed = state.lastSent.speed; ctl.trick.ltTurn = ctl.mode === 'racing' ? lx : (Math.hypot(lx, ly) > 0.5 ? (lx || 1) : 0); }
+  if (!ltOn && ltWas && now - ctl.trick.ltAt < 250 && ctl.mode !== 'tank' && ctl.trick.ltSpeed > 30 && Math.abs(ctl.trick.ltTurn) > 0.35 && !ctl.trick.spin)
+    padStartSpin(Math.sign(ctl.trick.ltTurn), ctl.trick.ltSpeed, now);
+  ctl.prev = p.buttons.map(b => b.pressed); ctl.prev.ltOn = ltOn;
+
+  // ---- movement ----
+  if (ctl.mode === 'tank') { state.pad.x = state.pad.y = 0; padTank(-ly, -ry, now); padStatus(); return; }
+  if (ctl.tank.active) padTankOff();
+  const spin = padSpinCmd(now);
+  if (spin) { state.pad.x = state.pad.y = 0; state.padCmd = { ...spin, manual: true, at: now }; return; }
+  const turbo = now < ctl.turbo.until, tSpeed = Math.max(+$('#maxSpeed').value, 230);
+
+  if (ctl.mode === 'racing') {                                 // B04
+    state.pad.x = state.pad.y = 0;
+    const r = ctl.racing; if (r.heading === null) r.heading = state.lastHeading;
+    const idle = rt < 0.05 && lt < 0.3, steer = lx + (idle ? rx : 0);
+    r.heading = (r.heading + steer * PAD_TURN_RATE * dt + 360) % 360;
+    const max = padMax(), lo = boost.on ? Math.min(boost.min, max) : 0;
+    let speed = 0, heading = r.heading;
+    if (turbo) speed = tSpeed;
+    else if (rt >= 0.05 && lt < 0.3) { speed = lo + rt * (max - lo); r.brakeAt = 0; r.reversing = false; }
+    else if (lt >= 0.3) {                                       // brake; keep holding when stopped to reverse
+      if (!r.brakeAt) r.brakeAt = now;
+      if (!r.reversing && state.lastSent.speed === 0 && now - r.brakeAt > 450) r.reversing = true;
+      if (r.reversing) { speed = lo + lt * Math.max(0, max * 0.6 - lo); heading = (r.heading + 180) % 360; }
+    } else { r.brakeAt = 0; r.reversing = false; }
+    if (!speed && !steer && lt < 0.3 && !turbo) return;
+    state.padCmd = { speed: Math.round(speed), heading: Math.round(heading), manual: !!(speed || Math.abs(steer) > 0.3), at: now };
+    return;
+  }
+
+  // arcade
+  const mag = Math.hypot(lx, ly);
+  if (turbo) {
+    const t = ctl.turbo;
+    if (mag > 0.3) t.heading = Math.round((Math.atan2(lx, -ly) * 180 / Math.PI + 360) % 360);
+    else if (t.heading === null) t.heading = state.lastHeading;
+    state.pad.x = state.pad.y = 0; state.padCmd = { speed: tSpeed, heading: t.heading, manual: true, at: now }; return;
+  }
+  if (mag === 0 && Math.abs(rx) > 0) {                         // B05 right-stick aim: turn on the spot
+    if (ctl.aimHeading === null || now > ctl.aimingUntil + 400) ctl.aimHeading = state.lastHeading;
+    if (now > ctl.aimingUntil && sphero.connected) sphero.setBackLED(255);
+    ctl.aimHeading = (ctl.aimHeading + rx * PAD_TURN_RATE * dt + 360) % 360; ctl.aimingUntil = now + 900;
+    state.pad.x = state.pad.y = 0; state.padCmd = { speed: 0, heading: Math.round(ctl.aimHeading), manual: Math.abs(rx) > 0.3, at: now }; return;
+  }
+  if (ctl.aimingUntil && now > ctl.aimingUntil) { ctl.aimingUntil = 0; ctl.aimHeading = null; if (sphero.connected) applyBackLED(); }
+  state.pad.x = mag ? p.axes[0] : 0; state.pad.y = mag ? p.axes[1] : 0;
+  padStatus();
+}
+padUI(); padTrickUI();
 function keyVector() {
   const k = state.keys; const x = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0), y = (k.has('d') ? 1 : 0) - (k.has('u') ? 1 : 0);
   const m = Math.hypot(x, y); return m ? { x: x / m, y: y / m } : { x: 0, y: 0 };
@@ -1461,35 +1774,41 @@ function currentVector() {
   return keyVector();
 }
 function driveTick() {
-  if (!sphero.connected || state.aiming) return;
+  if (!sphero.connected || state.aiming || ctl.tank.active) return;
+  const now = performance.now();
+  if (now - ctl.polledAt > 250) { state.pad.x = state.pad.y = 0; state.padCmd = null; }   // page hidden: never keep driving on a stale stick
+  const cmd = !state.joy.active && state.padCmd && now - state.padCmd.at < 250 ? state.padCmd : null;   // racing / turbo / spin / aim from the controller
   const v = currentVector(), mag = Math.min(1, Math.hypot(v.x, v.y));
   if (state.mode) {
     // Any deliberate manual input takes control back from automatic modes (except the game, which uses the ball itself).
-    if (state.mode !== 'game' && mag > 0.3) { log('INFO', `${MODE_NAMES[state.mode]} stopped: manual input`); stopAuto('stopped: you took manual control'); }
+    if (state.mode !== 'game' && (mag > 0.3 || (cmd && cmd.manual))) { log('INFO', `${MODE_NAMES[state.mode]} stopped: manual input`); stopAuto('stopped: you took manual control'); }
     else return;
   }
   let speed = 0, heading = state.lastHeading;
-  if (mag > 0.08) {
+  if (cmd) { speed = cmd.speed; heading = cmd.heading; }
+  else if (mag > 0.08) {
     heading = Math.round((Math.atan2(v.x, -v.y) * 180 / Math.PI + 360) % 360);
-    const max = +$('#maxSpeed').value, lo = boost.on ? Math.min(boost.min, max) : 0;
+    const max = padMax(), lo = boost.on ? Math.min(boost.min, max) : 0;   // padMax: LB precision mode cuts the max speed
     speed = Math.round(lo + mag * (max - lo));
   }
   $('#driveReadout').textContent = `${speed} / ${heading}°`;
   const ls = state.lastSent;
-  const changed = speed !== ls.speed || (speed > 0 && Math.abs(((heading - ls.heading + 540) % 360) - 180) >= 2);
+  const changed = speed !== ls.speed || ((speed > 0 || cmd) && Math.abs(((heading - ls.heading + 540) % 360) - 180) >= 2);   // the controller can also turn the ball on the spot
   if (!changed || sphero.writesInFlight > 1) return;
   sendDrive(speed, heading);
-  macroCapture(speed, heading);
+  macroCapture(speed, heading); padMacroCapture(speed, heading);
   if (speed === 0 && ls.speed > 0) setTimeout(() => { if (state.lastSent.speed === 0 && !state.mode) sphero.drive(0, state.lastHeading); }, 150);
   state.lastSent = { speed, heading }; state.lastHeading = heading; state.lastDriveAt = performance.now();
 }
 setInterval(driveTick, 60);
 async function stopDrive() {
   state.joy.active = false; state.joy.x = state.joy.y = 0; state.keys.clear();
+  ctl.turbo.until = 0; ctl.trick.spin = null; state.padCmd = null;
   if (state.mode) stopAuto('stopped');
   if (!sphero.connected) return;
+  if (ctl.tank.active) padTankOff();
   sphero.drive(0, state.lastHeading); state.lastSent = { speed: 0, heading: state.lastHeading }; state.lastReq = { speed: 0, heading: state.lastHeading };
-  macroCapture(0, state.lastHeading);
+  macroCapture(0, state.lastHeading); padMacroCapture(0, state.lastHeading);
 }
 
 /* ---------- phone / tablet tilt steering ---------- */
@@ -3043,7 +3362,7 @@ function fenceBlocks(heading, speed) {
   const blocked = pq > 0 && pq >= pp - 0.5;            // heading out (or not getting back in)
   if (blocked) { fenceHit.at = performance.now(); fenceHit.kind = viewGuardActive() && viewPenalty(q) > 0 ? 'view' : 'fence'; }
   if (blocked && performance.now() - fenceNoticeAt > 1500) {
-    fenceNoticeAt = performance.now(); ledFlash([255, 160, 0], 300);
+    fenceNoticeAt = performance.now(); ledFlash([255, 160, 0], 300); padRumble('edge');
     log('INFO', fenceHit.kind === 'view' ? 'camera: stopped the ball before it left the picture' : 'fence: stopped the ball before it crossed a fence');
   }
   return blocked;
@@ -3253,7 +3572,7 @@ function cgCoinsTick(now) {
   if (!b) return;
   for (const k of c.list.slice()) {
     if (Math.hypot(k.x - b.x, k.y - b.y) < (k.value > 1 ? 7 : 6)) {
-      c.score += k.value; c.list.splice(c.list.indexOf(k), 1);
+      c.score += k.value; c.list.splice(c.list.indexOf(k), 1); padRumble(k.value > 1 ? 'best' : 'coin');
       beep(k.value > 1 ? 1760 : 1320, 70); setTimeout(() => beep(k.value > 1 ? 2200 : 1760, 70), 60);
       if (sphero.connected) { sphero.setBackLED(255); setTimeout(() => sphero.connected && applyBackLED(), 200); }
       if (k.value === 1) { const q = cgRandomSpot(); if (q) c.list.push({ ...q, value: 1, born: now }); }
@@ -3283,7 +3602,7 @@ function cgRaceTick(now) {
   if (r.state === 'armed') { if (near(r.gates[0], 12)) { r.state = 'lap'; r.t0 = now; r.next = 1; r.rec = []; r.offCount = 0; r.who = state.mode === 'path' ? 'autopilot' : 'you'; beep(880, 120); } return; }
   if (r.state !== 'lap') return;
   r.rec.push({ t: now - r.t0, x: b.x, y: b.y });
-  const td = cgTrackDist(b), off = r.offTrack ? td > 9 : td > 12; if (off && !r.offTrack) r.offCount++; r.offTrack = off;
+  const td = cgTrackDist(b), off = r.offTrack ? td > 9 : td > 12; if (off && !r.offTrack) { r.offCount++; padRumble('offtrack'); } r.offTrack = off;
   if (r.next < r.gates.length) { if (near(r.gates[r.next], 14)) { r.next++; beep(1100, 50); } return; }
   if (near(r.gates[0], 12)) {
     const t = now - r.t0, who = state.mode === 'path' ? 'autopilot' : r.who;
@@ -3291,7 +3610,7 @@ function cgRaceTick(now) {
     const isBest = !r.best || t < r.best.t;
     if (isBest) { r.best = { t, who }; store.set('cg.bestLap', r.best); r.ghost = r.rec.filter((_, i) => i % 2 === 0); store.set('cg.ghost', r.ghost); }
     $('#cgInfo').textContent = `Lap ${(t / 1000).toFixed(2)} s by ${who}${isBest ? ' · new best!' : ''}${r.offCount ? ` · off track ${r.offCount}×` : ''}`;
-    beep(isBest ? 1320 : 990, 160);
+    beep(isBest ? 1320 : 990, 160); padRumble(isBest ? 'best' : 'lap');
     r.t0 = now; r.next = 1; r.rec = []; r.offCount = 0; r.who = state.mode === 'path' ? 'autopilot' : 'you';
   }
 }
@@ -3891,6 +4210,7 @@ window.spheroAgent = {
       'calibrate() - measure the start-up boost for this surface · getBoost()',
       'camera() - webcam tracking status, camera position and drift · calibrateCamera(sizeCm) · driveToPixel(x, y) · autoAim() · fences() (camera must be turned on by the user)',
       'DRIVING BY SIGHT (camera on + calibrated): look(seconds=60, floorZoom=false) opens a full-window annotated camera view and returns the ball, coloured objects and fences in map cm; take a screenshot to see it. lookClose() · objects() · goTo(x, y, speed) in map cm · goToObject(id, stopShortCm=auto, speed) · route([[x,y],...], speed)',
+      'controller() - the Xbox controller: connected, mode (arcade/racing/tank), turbo %, macros, trick score',
       'stop() - stop everything (always allowed)',
       'Needs the user to have connected the robot and ticked "Allow Claude to control".',
     ].join('\n');
@@ -3993,6 +4313,12 @@ window.spheroAgent = {
     needAgent(); const n = curlNames(); if (n[cg.curl.turn] !== 'Claude') throw new Error(`It's ${n[cg.curl.turn] === 'You' ? 'the user' : n[cg.curl.turn]}'s turn, not Claude's.`);
     agent.busy = true; renderAgent(); log('INFO', `Claude (curling): throw at ${Math.round(num(heading))}°, power ${Math.round(num(power, 100))}`);
     try { return await curlThrow(cg.curl.turn, num(heading), num(power, 100)); } finally { agent.busy = false; renderAgent(); }
+  },
+  async controller() {
+    const m = ctl.macro;
+    return { connected: !!ctl.id, name: ctl.id, mode: ctl.mode, precision: ctl.precision, turbo: Math.round(ctl.turbo.level * 100), tank: ctl.tank.active,
+      macros: { left: m.slots.L.length > 1 ? +(m.slots.L[m.slots.L.length - 1].t / 1000).toFixed(1) : null, right: m.slots.R.length > 1 ? +(m.slots.R[m.slots.R.length - 1].t / 1000).toFixed(1) : null, recording: m.rec, playing: m.playing },
+      tricks: { on: ctl.trick.on, score: ctl.trick.score, best: ctl.trick.best }, rumble: ctl.rumbleOn && !!(ctl.gp && ctl.gp.vibrationActuator) };
   },
   async stop() { stopDrive(); return 'stopped'; },
 };
