@@ -60,6 +60,7 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
        - X colour, D-pad ▲▼ speed, ◀▶ macros, View + ◀▶ record, View mode, Menu help
        - RB turbo, R3 set forward, LT quick-tap spin
      - Each controller is a `pc` in `ctl.pads` (by `gamepad.index`; see "Input layer" below). **Arcade** sets `pc.vec` (the vector path).
+     - Right-stick aim (arcade) ends 900 ms after the stick is let go, or as soon as the left stick moves; then it calls `robotSetForward()`, like the Sphero app. Steering a robot that's aiming with the Aim slider does the same (`driveRobot`).
      - **Racing**, turbo, spins and right-stick aim set `pc.cmd = { speed, heading, manual, at }`. `driveRobot()` uses it instead of the vector and ignores it after 250 ms, so a hidden tab never keeps driving.
      - **Tank** sends `sphero.rawMotors` (see the safety exception above).
      - `padRumble(kind, target)` plays short `dual-rumble` effects on a controller, on the controllers driving a robot (robot A by default), or `'all'`. The hooks are collision, fences, coins, laps and best laps, off-track, and low battery.

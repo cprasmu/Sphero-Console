@@ -67,7 +67,7 @@ Nothing happens until you tick **Allow Claude to control**. **STOP**, the Space 
 |---|---|
 | **Left stick** | Drive. In Arcade, point the way to go; in Racing, steer; in Tank, the left motor. |
 | **RT / LT** | Racing: throttle and brake. Keep holding LT when stopped to reverse. |
-| **Right stick** | Turn on the spot (in Tank, the right motor). Click it to set forward. |
+| **Right stick** | Aim: turn the ball on the spot until the tail light faces you, then let go. Like the Sphero app, that way becomes forward. Clicking it sets forward straight away. (In Tank, the right motor.) |
 | **B** | STOP, always |
 | **LB** | Precision (hold) |
 | **RB** | Turbo |

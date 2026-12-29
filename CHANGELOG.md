@@ -8,6 +8,7 @@
 - A dropped controller stops only the robot it was driving.
 - STOP, Space and any controller's B still stop every robot. After a STOP, a stick that's still held doesn't restart the robot: let go first.
 - The Robots card says what drives each robot ("driven by keys, controller 1").
+- **Aiming sets forward by itself:** after turning the ball with the controller's right stick, letting go (or starting to drive) makes that way forward, like the Sphero app. Driving after moving the Aim slider does the same. Before, you had to click the right stick or press Set as forward, or the left stick was off by the angle you'd turned.
 - Fixed: a robot's **Set forward** button (and R3) on robot A worked on the robot shown in the details panels instead.
 - New `spheroAgent.bindInput(source, robot)`; `controller()` lists every controller and what the inputs drive. The simulator has a second controller (`__pad2`), and there's a new `tests/controllers_test.py`.
 

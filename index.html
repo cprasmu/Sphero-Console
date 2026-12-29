@@ -144,8 +144,8 @@
     <h2>Xbox controller <span class="right"><button class="small" id="padHelpClose">Close (Esc)</button></span></h2>
     <table class="padmap">
       <tr><th>Left stick</th><td><b>Arcade</b>: point the way to go, push further to go faster · <b>Racing</b>: steer · <b>Tank</b>: left motor</td></tr>
-      <tr><th>Right stick</th><td>Turn on the spot (Arcade, and Racing while stopped) · <b>Tank</b>: right motor</td></tr>
-      <tr><th>Right stick click</th><td>Set the way the ball faces as forward</td></tr>
+      <tr><th>Right stick</th><td>Aim: turn on the spot until the tail light faces you, then let go: that way becomes forward (Arcade) · Racing: turn while stopped · <b>Tank</b>: right motor</td></tr>
+      <tr><th>Right stick click</th><td>Set the way the ball faces as forward straight away</td></tr>
       <tr><th>RT / LT</th><td><b>Racing</b>: throttle / brake; keep holding LT when stopped to reverse</td></tr>
       <tr><th>LT quick tap</th><td>While driving and turning: spin! (tick Tricks to score them)</td></tr>
       <tr><th>LB (hold)</th><td>Precision: a third of the max speed</td></tr>
@@ -2236,7 +2236,12 @@ function pollPad(pc, p, now, dt) {
     pc.aimHeading = (pc.aimHeading + rx * PAD_TURN_RATE * dt + 360) % 360; pc.aimingUntil = now + 900;
     pc.vec.x = pc.vec.y = 0; pc.cmd = { speed: 0, heading: Math.round(pc.aimHeading), manual: Math.abs(rx) > 0.3, at: now }; return;
   }
-  if (pc.aimingUntil && now > pc.aimingUntil) { pc.aimingUntil = 0; pc.aimHeading = null; if (T.primary) { if (sphero.connected) applyBackLED(); } else if (T.sphero.connected) T.sphero.setBackLED(T.st.backLed || 0); }
+  if (pc.aimingUntil && (now > pc.aimingUntil || mag > 0)) {   // aiming done (let go of the right stick, or started driving):
+    pc.aimingUntil = 0; pc.aimHeading = null;                    // like the Sphero app, the way it now faces becomes forward
+    if (T.primary) { if (sphero.connected) applyBackLED(); } else if (T.sphero.connected) T.sphero.setBackLED(T.st.backLed || 0);
+    robotSetForward(T); pc.racing.heading = 0; padToast('Aimed: this way is now forward');
+    pc.vec.x = pc.vec.y = 0; return;
+  }
   pc.vec.x = mag ? p.axes[0] : 0; pc.vec.y = mag ? p.axes[1] : 0;
   if (pc === firstPad()) padStatus();
 }
@@ -2278,7 +2283,8 @@ function driveRobot(T, now) {
   const mag = Math.min(1, Math.hypot(v.x, v.y));
   if (TS.aiming) {
     if (mag < 0.3 && !(cmd && cmd.manual)) return;          // still lining it up with the Aim slider
-    endAiming(T);                                           // steering it ends the aiming (no need to press Set as forward first)
+    endAiming(T); robotSetForward(T);                       // steering it ends the aiming and, like the Sphero app, makes the aimed way forward
+    return;
   }
   if (state.mode && T.primary) {                            // automatic modes run on robot A
     // Any deliberate manual input takes control back from automatic modes (except the game, which uses the ball itself).

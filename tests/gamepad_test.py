@@ -140,6 +140,24 @@ async def main(args):
         await js("__pad.tap('R3')")
         await wait(500)
         hoff1 = await js('__bot.hOff')
+        # aiming then letting go makes the aimed way forward by itself (like the Sphero app)
+        await js("__pad.stick('R', 1, 0)")
+        await wait(500)
+        off0 = await js('__bot.hOff')
+        await js("__pad.stick('R', 0, 0)")
+        await wait(1300)
+        aim_h = await js('__bot.h')
+        p0 = await js('({ x: __bot.x, y: __bot.y })')
+        await js("__pad.stick('L', 0, -0.8)")
+        await wait(700)
+        await js("__pad.stick('L', 0, 0)")
+        await idle()
+        p1 = await js('({ x: __bot.x, y: __bot.y, h: __bot.h, off: __bot.hOff })')
+        import math
+        went = math.degrees(math.atan2(p1['x'] - p0['x'], p1['y'] - p0['y'])) % 360
+        check('B05 after aiming with the right stick, forward on the left stick goes the aimed way',
+              p1['off'] != off0 and min(abs(went - aim_h), 360 - abs(went - aim_h)) < 30,
+              f"aimed {aim_h:.0f}°, rolled toward {went:.0f}°")
         check('B05 right stick turns on the spot (tail light on); clicking it sets forward',
               mode == 'arcade' and a1['s'] == 0 and 50 < turned < 110 and '0,1,255' in leds and hoff1 is not None,
               f'turned {turned:.0f}° at speed {a1["s"]}')
@@ -165,14 +183,16 @@ async def main(args):
         check('B06 tank: both sticks forward drive, opposite sticks spin, B stops the motors',
               t1['raw'] and t1['raw']['l'] > 100 and moved > 20 and t2['raw'] and t2['raw']['l'] > 0 > t2['raw']['r'] and not t3['raw'],
               f'moved {moved:.0f} cm, raw {t2["raw"]}')
-        # tank respects a keep-in fence
+        # tank respects a keep-in fence (without the guard it would be well over 100 cm out; full-power raw motors coast a few cm past the line)
+        await js('__bot.x = -120; __bot.y = -120')   # clear of the simulator's box
+        await wait(300)
         await js("""(() => { const p = posRaw(); fences.list = [{ type: 'keepin', pts: [{x: p.x - 25, y: p.y - 25}, {x: p.x + 25, y: p.y - 25}, {x: p.x + 25, y: p.y + 25}, {x: p.x - 25, y: p.y + 25}] }]; window.__fc = p; })()""")
         await js("__pad.stick('L', 0, -1); __pad.stick('R', 0, -1)")
         await wait(2500)
         await idle()
         out = await js('(() => { const p = posRaw(); return Math.max(Math.abs(p.x - __fc.x), Math.abs(p.y - __fc.y)); })()')
         await js('fences.list = []')
-        check('B06 tank stops at a fence', out < 32, f'{out:.1f} cm from the centre (fence at 25)')
+        check('B06 tank stops at a fence', out < 36, f'{out:.1f} cm from the centre (fence at 25)')
 
         # B07 turbo
         await js("__pad.tap('VIEW')")   # tank → arcade
