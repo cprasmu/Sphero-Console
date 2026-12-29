@@ -38,7 +38,9 @@ Connect a second Mini with **Connect another** (top right). The **Robots** card 
 - **Set forward**
 - Disconnect / Reconnect
 
-**STOP**, Space and the controller's B stop **both** robots. The autopilot, map, camera, games and scripts still work on the first robot (A); Claude can roll, spin, light and stop either robot. Two-player games and two-robot camera tracking come next (see [the backlog](docs/2027_NP_Backlog.md)).
+**STOP**, Space and the controller's B stop **both** robots. The autopilot, map, camera, games and scripts still work on the first robot (A); Claude can roll, spin, light and stop either robot. More two-player games and two-robot camera tracking come next (see [the backlog](docs/2027_NP_Backlog.md)).
+
+**Bumper cars** (the Bumper cars tab, no camera needed): ram the other ball. Each ball's light shows its lives, bright when full and blinking on the last one. The faster ball wins a bump and the slower one loses a life; head-on at the same speed, both do. A hit only counts when both balls feel it, so walls don't count. Last ball with lives wins. With one controller, the **Keys → 1st robot, controller → 2nd** button sets up two players.
 
 ### Camera games
 
@@ -148,6 +150,7 @@ python3 tests/gamepad_camera_test.py       # controller + camera: camera directo
 python3 tests/multi_robot_test.py          # two robots in one page
 python3 tests/controllers_test.py          # two controllers, the Controllers card
 python3 tests/agent_robots_test.py         # Claude driving either robot
+python3 tests/bumper_test.py               # bumper cars
 ```
 
 To run the same test on GitHub for every push, move `ci/tests.yml` to `.github/workflows/tests.yml`.

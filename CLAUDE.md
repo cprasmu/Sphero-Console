@@ -109,6 +109,7 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
   - `pollGamepad()` reads every pad each frame and calls `pollPad(pc, gp)`. `driveTick()` calls `driveRobot(r)` for every robot; a robot with no input bound to it is left alone.
   - After `stopDrive()`, `pc.hold` keeps a controller from restarting its robot until its sticks and triggers are let go.
   - The Controllers card: `renderControllers()`, `drawControllers()` (live sticks, triggers, A B X Y, turbo). `inputsFor(r)` feeds the Robots card's "driven by".
+- **Bumper cars (B14):** `bumper` state; `bumperCollision(r, d)` is called from both robots' collision handlers and pairs them within `BC.PAIR_MS`; `bumperHit()` judges by `bcSpeed()` (max measured speed in the 600 ms before, from `bumper.hist`; falls back to the commanded speed). `bumperLed(r, now)` is the game's colour: robot A's goes through `ledDesired()`, extra robots get it from the game's 100 ms loop. `bumperEnd()` flashes the winner, then `bumperRestoreLeds()`.
 - **Keys:** Space = `stopDrive()` (every robot); Tab = `swapDriveRobot()` (only with two robots connected, otherwise normal focus). `endAiming(r)` clears `st.aiming`; `driveTick` calls it when you steer an aiming robot.
   - `showSample()` feeds the value table, charts, recording and 3D view. `showPower()` feeds the Power panel.
   - `readInfo()`, `renderStats()` and `drawOrientation()` read `viewR()`. Robot A's map, fusion and autopilot side effects stay in `onSensorPacket()`.
@@ -144,6 +145,7 @@ python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-
 python3 tests/multi_robot_test.py      # 20 checks for two robots in one page (B47), about 1 minute
 python3 tests/controllers_test.py      # 11 checks for the input layer and two controllers (B48), about 1 minute
 python3 tests/agent_robots_test.py     # 8 checks for Claude's robot parameter (B13), about 1 minute
+python3 tests/bumper_test.py           # 10 checks for bumper cars (B14), about 1 minute
 ```
 
 How the simulator works:
@@ -151,6 +153,7 @@ How the simulator works:
   - Start the ball at `__bot.x = -45; __bot.y = -15` (world cm). There's a box obstacle at x 20–60 / y 40–80.
   - Walls default to x −90…130 / y −70…150; widen them with `window.__walls = [xMin, xMax, yMin, yMax]` before the mock loads.
   - `__bot.hOff` scrambles the robot's heading, for testing auto-aim.
+- **Bumping:** the two fake robots are 4.5 cm balls: a robot can't drive through the other; bumping gives both a collision packet (speed byte set) and knocks the other back 3 cm. `__collide(i, speed)` sends a lone collision (like a wall). Only connected robots bump.
 - **Two robots:** `mock_bluetooth.js` has two fake robots. The first `requestDevice()` gives A (`__bot`, which is also `__bots[0]`), the next gives B (`__bots[1]`). Set `window.__pick = 0` to make the chooser return robot A again.
 - **`mock_gamepad.js`:** a fake Xbox controller. Call `__pad.connect()`, `__pad.set('A', 1)`, `await __pad.tap('RB')`, `__pad.stick('L', x, y)`; rumbles are recorded in `__pad.pad.effects`. The fake robot also understands raw motors (tank-style physics). Keep the ball away from the box obstacle when a test needs it to move.
 - **`mock_camera.js`:** a canvas webcam that draws the ball in perspective, plus decoys. `window.__toy = { x, y }` adds a green card, and `__camProj(x, y)` gives its pixel.

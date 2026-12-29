@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: bumper cars (backlog B14)
+- A new **Bumper cars** tab for two robots, no camera needed. Each ball's light shows its lives (1, 2, 3 or 5): bright when full, dimmer as they go, blinking on the last one.
+- A hit counts when both balls report a collision within about a quarter of a second, so walls don't count. The faster ball (its measured speed just before the bump) wins and the slower one loses a life; at about the same speed it's head-on and both do. A **Hard hit** setting sets how fast the faster ball must be going.
+- After a hit the ball that was hit blinks white and nobody can be hit for 1.5 s. A 3-2-1 countdown starts each game. The winner's light flashes rainbow, and wins are counted.
+- The tab shows each player's hearts, wins and what drives it, plus the last hits ("Blue rammed Green (64 vs 3 cm/s)"). **Keys → 1st robot, controller → 2nd** sets up two players with one controller.
+- Rumble: the rammer's controller buzzes; the winner and loser feel the end. The controller's A doesn't stop a running game.
+- New `spheroAgent.bumperCars()`. The simulator's two robots now bump into each other (both get a collision, and the one that was hit is knocked back), and `__collide(i)` fakes a wall hit. New `tests/bumper_test.py`.
+
 ## Unreleased: Claude drives either robot (backlog B13)
 - Every `spheroAgent` call takes an optional robot as its last argument: `'a'`, `'b'` or the robot's name. Without one, calls act on robot A as before.
 - On robot B Claude can use `status`, `getSensors`, `roll`, `spin`, `setColor`, `setTailLight`, `setForward` and `stop`, and it can drive both robots at the same time. The map, autopilot, camera driving, curling and scripts stay with robot A for now, and say so if asked for robot B.

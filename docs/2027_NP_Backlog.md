@@ -37,7 +37,7 @@ The ideas in [IDEAS-TWO-ROBOTS.md](IDEAS-TWO-ROBOTS.md) and [IDEAS-XBOX-CONTROLL
 | B11 | Curling: charge and throw | Hold A to charge (rumble builds), let go to throw; aim with the right stick | S | 🎮 📷 | — | In review (branch `feature/xbox-controller-B10-B11`) |
 | B12 | Learn my moves | Name a recorded macro so Claude can use it ("do the wiggle") | S | 🤖 | B08 | To do |
 | B13 | Claude API: robot parameter | Every `spheroAgent` call takes an optional robot; `look()` reports both balls | S | ⚪⚪ 🤖 | B47 | In review (branch `feature/agent-robots-B13`; camera calls stay robot A's until B51) |
-| B14 | Bumper cars | Lives on each ball's LED; a hard hit takes a life; collision data shows who hit whom | S | ⚪⚪ | B47 | To do |
+| B14 | Bumper cars | Lives on each ball's LED; a hard hit takes a life; collision data shows who hit whom | S | ⚪⚪ | B47 | In review (branch `feature/bumper-cars-B14`) |
 | B15 | Hot potato | A "bomb" timer on one ball's LED passes over on a collision; holder at zero loses | S | ⚪⚪ | B47 | To do |
 | B16 | Relay | One ball drives to a post-it "baton", then the other starts from there | S | ⚪⚪ | B47 | To do |
 | B17 | Light shows | Two balls as two "pixels": colour sweeps, police lights, music volume | S | ⚪⚪ | B47 | To do |
