@@ -7,7 +7,7 @@ description: Set up, drive, test and extend a Sphero Mini robot ball with the bu
 
 This skill comes with **Sphero Console** (version 1.8), a ready-made app for the Sphero Mini robot ball. It talks to the robot directly over Bluetooth using Chrome's Web Bluetooth, with no install from Sphero and no account. It offers:
 
-- **Driving:** an on-screen pad, keys, a gamepad or phone tilt; aiming; LED colours and reactions.
+- **Driving:** an on-screen pad, keys, an Xbox controller (Arcade, Racing and Tank modes, turbo, precision, D-pad macros, drift tricks, rumble; Menu shows the button map), or phone tilt; aiming; LED colours and reactions.
 - **Diagnostics:** battery, firmware, link health, live sensor charts, a 3D orientation view, CSV recording and a raw packet console.
 - **Play:** an autopilot that follows a drawn route or shape using the robot's position sensor, an obstacle map with auto-explore, record and replay, a tilt game that uses the ball as the controller, and a JavaScript script runner.
 - **Start-up boost:** a short kick from standstill, with a "Calibrate for this surface" button. On carpet a Mini can need about speed 110 just to start moving.
@@ -20,6 +20,7 @@ This skill comes with **Sphero Console** (version 1.8), a ready-made app for the
   - **Race track:** draw a track on the floor, then race laps with a lap timer, checkpoints, a ghost of your best lap and an autopilot lap.
   - **Follow me:** the ball chases a coloured card or toy.
   - **Curling:** a post-it is the target. Each player drags from the ball to aim and set the power, the ball gets one push, and the camera measures how close it stopped. Play against Claude or another person.
+- **Two robots:** "Connect another" adds a second Mini. The Robots card names and colours each one, and picks which one the manual controls drive. STOP stops both. Robot A keeps every other feature; `spheroAgent.robots()` lists them.
 - **Remote control by Claude** (`window.spheroAgent`), off until the person ticks "Allow Claude to control". With the camera on, this includes **driving by sight**: an annotated full-window camera view Claude can screenshot, with a centimetre grid on the floor.
 
 Bundled files (paths relative to this skill's folder):
@@ -119,6 +120,7 @@ Useful first checks:
 ### Playing curling against the person
 
 - **Setup:** Camera games → Curling. The person (or Claude, by setting `cg.curl.target` from a clicked point) sets the target post-it. Start uses the ball's spot as the start line and runs a quick direction check.
+- **The person's turn:** they can drag from the ball on screen, or use an Xbox controller (right stick aims, hold A to charge, let go to throw).
 - **Taking a turn:** `curling()` returns the phase, whose turn it is, the score, the target, the start, `bearingToTarget`, `distanceToTargetCm`, the stones and the full throw `history` (heading, power, travelledCm, wentDeg). On Claude's turn, call `curlThrow(headingDeg, power 50–230)`: one push of 1.3 s at that speed, then the ball stops on its own.
 - **Judging power:** use the history to learn power against distance on that floor. On thick carpet, power 205 travelled about 96 cm. The person's drag sets power as 50 + 1.6 × drag length in cm, so dragging from the ball up to the target gives about the right strength.
 

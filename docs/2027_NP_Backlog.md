@@ -24,17 +24,17 @@ The ideas in [IDEAS-TWO-ROBOTS.md](IDEAS-TWO-ROBOTS.md) and [IDEAS-XBOX-CONTROLL
 
 | ID | Item | What it is | Effort | Needs | Depends on | Status |
 |---|---|---|---|---|---|---|
-| B01 | Precision mode | Hold LB to cut max speed to a third | XS | 🎮 | — | To do |
-| B02 | Xbox button map | A confirm, X LED colour, RB boost, D-pad shapes and speed, Menu pause, View mode; B stays STOP | S | 🎮 | — | To do |
-| B03 | Rumble feedback | Controller vibrates on bumps, fences and the picture edge, coins, laps, low battery | S | 🎮 | — | To do |
-| B04 | Racing mode | RT throttle, LT brake/reverse, left stick steers | S | 🎮 | — | To do |
-| B05 | Right-stick aim | Turn on the spot with the right stick; clicking it sets forward | S | 🎮 | — | To do |
-| B06 | Tank mode | Each stick drives one motor directly (raw motors) | S | 🎮 | — | To do |
-| B07 | Turbo meter | Boosts drain a meter that refills slowly; shown on screen and by LED brightness | S | 🎮 | — | To do |
-| B08 | Macro pad | Record a move, save it to a D-pad direction, tap to replay | S | 🎮 | — | To do |
-| B09 | Drift tricks | A quick LT tap while turning starts a spin; a "trick mode" scores them | S | 🎮 | — | To do |
-| B10 | Camera director | Right stick pans and zooms the camera view; click resets | S | 🎮 📷 | — | To do |
-| B11 | Curling: charge and throw | Hold A to charge (rumble builds), let go to throw; aim with the right stick | S | 🎮 📷 | — | To do |
+| B01 | Precision mode | Hold LB to cut max speed to a third | XS | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B02 | Xbox button map | A confirm, X LED colour, RB boost, D-pad shapes and speed, Menu pause, View mode; B stays STOP | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B03 | Rumble feedback | Controller vibrates on bumps, fences and the picture edge, coins, laps, low battery | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B04 | Racing mode | RT throttle, LT brake/reverse, left stick steers | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B05 | Right-stick aim | Turn on the spot with the right stick; clicking it sets forward | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B06 | Tank mode | Each stick drives one motor directly (raw motors) | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B07 | Turbo meter | Boosts drain a meter that refills slowly; shown on screen and by LED brightness | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B08 | Macro pad | Record a move, save it to a D-pad direction, tap to replay | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B09 | Drift tricks | A quick LT tap while turning starts a spin; a "trick mode" scores them | S | 🎮 | — | In review (branch `feature/xbox-controller-B01-B09`) |
+| B10 | Camera director | Right stick pans and zooms the camera view; click resets | S | 🎮 📷 | — | In review (branch `feature/xbox-controller-B10-B11`) |
+| B11 | Curling: charge and throw | Hold A to charge (rumble builds), let go to throw; aim with the right stick | S | 🎮 📷 | — | In review (branch `feature/xbox-controller-B10-B11`) |
 | B12 | Learn my moves | Name a recorded macro so Claude can use it ("do the wiggle") | S | 🤖 | B08 | To do |
 | B13 | Claude API: robot parameter | Every `spheroAgent` call takes an optional robot; `look()` reports both balls | S | ⚪⚪ 🤖 | B47 | To do |
 | B14 | Bumper cars | Lives on each ball's LED; a hard hit takes a life; collision data shows who hit whom | S | ⚪⚪ | B47 | To do |
@@ -70,7 +70,7 @@ The ideas in [IDEAS-TWO-ROBOTS.md](IDEAS-TWO-ROBOTS.md) and [IDEAS-XBOX-CONTROLL
 | B44 | Collision physics | Run the balls together at known speeds; compare both accelerometers' jolts | S–M | ⚪⚪ | B47 | To do |
 | B45 | Side-by-side race | Race the track with both balls; positions, laps, boost-pad post-its | S–M | ⚪⚪ 📷 | B51 | To do |
 | B46 | Tag | "It" passes on touch (camera + both collisions); heartbeat rumble for the chaser | S–M | ⚪⚪ 📷 | B51 | To do |
-| B47 | **Multi-robot core** | One object per robot (connection, sensors, position, heading, boost); two Connect clicks; names and colours | M | ⚪⚪ | — | To do |
+| B47 | **Multi-robot core** | One object per robot (connection, sensors, position, heading, boost); two Connect clicks; names and colours | M | ⚪⚪ | — | In review (branch `feature/multi-robot-B47`) |
 | B48 | **Input layer + Controllers panel** | Every input (keys, pad, each gamepad, tilt, held ball, SpaceMouse) is a source bound to a robot; panel with live sticks, assignment, rumble test | M | 🎮 | — | To do |
 | B49 | Sofa mode | Everything works from the controller (D-pad menus, full screen), ready to cast to a TV | M | 🎮 | — | To do |
 | B50 | Y = "Claude, help" | Claude parks, returns to start or lines up a throw, then hands back control | M | 🎮 🤖 📷 | — | To do |

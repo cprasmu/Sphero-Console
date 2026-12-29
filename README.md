@@ -8,7 +8,7 @@
 
 ## What it does
 
-- **Drive:** an on-screen pad, W A S D keys, a gamepad, or by tilting a phone. Aim the robot, set the LED colours, and make the light react to bumps and low battery.
+- **Drive:** an on-screen pad, W A S D keys, an **Xbox controller** (Arcade, Racing and Tank modes, turbo, precision, macros, drift tricks, rumble, camera director, curling throws), or by tilting a phone. Aim the robot, set the LED colours, and make the light react to bumps and low battery.
 - **Diagnose:** battery voltage and charge, firmware and device details, link health, live sensor charts (attitude, accelerometer, gyroscope, battery), a 3D orientation view, CSV recording and a raw packet console.
 - **Play:**
   - **Autopilot** follows a route you draw, or a shape, using the robot's own position sensor.
@@ -23,6 +23,21 @@
   - **Auto-aim:** forward = up the picture.
   - **Fences:** keep-in and keep-out areas.
   - **Keep the ball in view:** it can't roll out of the picture and get lost.
+
+### Two robots
+
+Connect a second Mini with **Connect another** (top right). The **Robots** card lists both robots, each with:
+- a name and a colour you can change. The colour is its light, and each robot must have its own: a colour too close to the other robot's is refused.
+- battery and position
+- **Drive this**: the pad, keys, Xbox controller and phone tilt then drive that robot
+- **Show details**: the Power, Device, Sensor stream, 3D orientation, Collision, Link health, **Aim & lights** and **Motor test** panels show and control that robot (each panel's title says which)
+- **Tab** swaps which robot the keys and pad drive (the panels follow if they were showing the robot you drove); **Space** is still STOP for every robot
+- Aiming a robot never locks it: steering it, or moving the panels to the other robot, ends the aiming
+- **Identify**: flashes its lights
+- **Set forward**
+- Disconnect / Reconnect
+
+**STOP**, Space and the controller's B stop **both** robots. The autopilot, map, camera, games, scripts and Claude still work on the first robot (A). Two-player games and two-robot camera tracking come next (see [the backlog](docs/2027_NP_Backlog.md)).
 
 ### Camera games
 
@@ -40,6 +55,30 @@ The page has a small control API, `window.spheroAgent`. With the [Claude in Chro
 ![What Claude sees](docs/images/claude-view.jpg)
 
 Nothing happens until you tick **Allow Claude to control**. **STOP**, the Space bar, or touching the drive pad always takes control back. See [docs/CLAUDE.md](docs/CLAUDE.md) for the API, and [`skill/`](skill/) for a ready-made Claude skill.
+
+### Xbox controller
+
+1. Pair an Xbox controller with your computer over Bluetooth (hold the pair button on its top edge until the logo flashes quickly).
+2. Open the console and press any button on the controller.
+3. Press **Menu** for the full button map.
+
+| Control | What it does |
+|---|---|
+| **Left stick** | Drive. In Arcade, point the way to go; in Racing, steer; in Tank, the left motor. |
+| **RT / LT** | Racing: throttle and brake. Keep holding LT when stopped to reverse. |
+| **Right stick** | Turn on the spot (in Tank, the right motor). Click it to set forward. |
+| **B** | STOP, always |
+| **LB** | Precision (hold) |
+| **RB** | Turbo |
+| **A** | Confirm (Go / Play / Start) |
+| **X** | Light colour |
+| **D-pad** | ▲▼ max speed; ◀▶ play a macro. Hold View and press ◀ or ▶ to record one. |
+| **LT quick tap while turning** | Spin! Tick Tricks to score spins and combos. |
+| **View** | Switch mode |
+| **Left-stick click** | 🎥 Camera director: the right stick pans the camera view and the D-pad ▲▼ zooms it; click the right stick to reset |
+| **Curling, your turn** | Right stick aims (hold LB for fine aim), **hold A** to charge (the rumble builds), let go to throw |
+
+The controller rumbles on bumps, at fences, for coins and laps, and when the battery is low. Chrome only reads a controller in the tab that's in front.
 
 ## What you need
 
@@ -87,7 +126,7 @@ docs/                   API and protocol notes, screenshots
 
 The app has no dependencies and no build step: edit `index.html` and reload. Serve it on localhost (`scripts/serve.sh`) rather than opening the file, so the service worker and Claude control work.
 
-**Testing:** `tests/smoke_test.py` drives the real page in headless Chrome against a simulated Sphero Mini (with simple physics, carpet and walls) and a simulated webcam (a canvas that draws the fake ball on a floor in perspective). The checks cover:
+**Testing:** `tests/gamepad_test.py` checks the Xbox controller features with a fake controller. `tests/smoke_test.py` drives the real page in headless Chrome against a simulated Sphero Mini (with simple physics, carpet and walls) and a simulated webcam (a canvas that draws the fake ball on a floor in perspective). The checks cover:
 - connecting and reading the battery
 - the permission gate for Claude
 - the autopilot
@@ -101,6 +140,9 @@ The app has no dependencies and no build step: edit `index.html` and reload. Ser
 pip install playwright
 python3 -m playwright install chromium
 python3 tests/smoke_test.py                # add --headed to watch, --screenshots to refresh docs/images
+python3 tests/gamepad_test.py              # the Xbox controller features
+python3 tests/gamepad_camera_test.py       # controller + camera: camera director, curling throws
+python3 tests/multi_robot_test.py          # two robots in one page
 ```
 
 To run the same test on GitHub for every push, move `ci/tests.yml` to `.github/workflows/tests.yml`.

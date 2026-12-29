@@ -25,17 +25,19 @@
       else if(k===0x1304) resp=[3];
       else if(k===0x1112||k===0x1138||k===0x1113||k===0x1120) err=2;
       else if(k===0x180c){ this.ext=((data[0]<<24)>>>0)+(data[1]<<16)+(data[2]<<8)+data[3]; }
-      else if(k===0x1606){ window.__bot.hOff = window.__bot.h; window.__bot.cmdH = 0; }
-      else if(k===0x1607){ window.__bot.cmdS=data[0]; window.__bot.cmdH=(data[1]<<8)|data[2]; }
-      else if(k===0x1a0e){ window.__bot.leds.push(data.join(',')); }
+      else if(k===0x1606){ this.bot.hOff = this.bot.h; this.bot.cmdH = 0; }
+      else if(k===0x1607){ this.bot.raw=null; this.bot.cmdS=data[0]; this.bot.cmdH=(data[1]<<8)|data[2]; }
+      else if(k===0x1601){ const sg=m=>m===1?1:m===2?-1:0; const l=sg(data[0])*data[1], r=sg(data[2])*data[3]; this.bot.raw=(l||r)?{l,r}:null; this.bot.rawLog=(this.bot.rawLog||[]).concat([[l,r]]); if(!l&&!r) this.bot.cmdS=0; }
+      else if(k===0x1a0e){ this.bot.leds.push(data.join(',')); }
       else if(k===0x1800){ const interval=(data[0]<<8)|data[1]; const mask=((data[3]<<24)>>>0)+(data[4]<<16)+(data[5]<<8)+data[6]; this._stream(interval,mask); }
       this._notify(enc(0x09,did,cid,seq,err,resp)); }
     _stream(interval,mask){ clearInterval(this.timer); window.__mockMask=[mask,this.ext||0]; if(!interval) return;
-      const B=window.__bot; const dt=interval/1000;
+      const B=this.bot; const dt=interval/1000;
       this.timer=setInterval(()=>{ B.t+=dt;
         // simple physics: heading turns toward command, speed ~0.8 cm/s per unit
-        let dh=((((B.cmdH+(B.hOff||0))%360)-B.h+540)%360)-180; B.h=(B.h+clamp(dh,-400*dt,400*dt)+360)%360;
-        const v=B.cmdS*0.8; let nx=B.x+Math.sin(B.h*Math.PI/180)*v*dt, ny=B.y+Math.cos(B.h*Math.PI/180)*v*dt;
+        let dh=((((B.cmdH+(B.hOff||0))%360)-B.h+540)%360)-180;
+        if(B.raw){ dh=(B.raw.l-B.raw.r)*1.2*dt; B.h=(B.h+dh+360)%360; } else B.h=(B.h+clamp(dh,-400*dt,400*dt)+360)%360;   // raw motors: tank-style
+        const v=B.raw?(B.raw.l+B.raw.r)/2*0.6:B.cmdS*0.8; let nx=B.x+Math.sin(B.h*Math.PI/180)*v*dt, ny=B.y+Math.cos(B.h*Math.PI/180)*v*dt;
         const W_=window.__walls||[-90,130,-70,150]; const inBox=(x,y)=> x>W_[0]&&x<W_[1]&&y>W_[2]&&y<W_[3] && !(x>20&&x<60&&y>40&&y<80);
         if(!inBox(nx,ny)){ nx=B.x; ny=B.y; if(v>0 && B.t-(B.lastHit||0)>0.6){ B.lastHit=B.t; B.hits=(B.hits||0)+1; this._notify(enc(0x08,0x18,0x12,0xFF,0,new Array(16).fill(0))); } }
         B.x=nx; B.y=ny;
@@ -48,15 +50,27 @@
         this._notify(enc(0x08,0x18,0x02,0xFF,0,[...new Uint8Array(dv.buffer)]));
       }, interval); }
   }
-  const api=new Char('00010002',{write:true,writeWithoutResponse:true,notify:true});
-  const anti=new Char('00020005',{write:false,writeWithoutResponse:true});
-  const dfu=new Char('00020002',{notify:true});
-  const bat=new Char('2a19',{read:true});
-  const svc={ '00010001-574f-4f20-5370-6865726f2121':{getCharacteristic:async()=>api},
-    '00020001-574f-4f20-5370-6865726f2121':{getCharacteristic:async u=>u.startsWith('00020005')?anti:dfu},
-    'battery_service':{getCharacteristic:async()=>bat} };
-  const device=new EventTarget(); device.name='SM-TEST'; device.id='mock123';
-  device.gatt={connected:false, connect:async()=>{device.gatt.connected=true; return {getPrimaryService:async u=>svc[u]};}, disconnect(){device.gatt.connected=false; device.dispatchEvent(new Event('gattserverdisconnected'));}};
-  Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>device,getAvailability:async()=>true}});
-  window.__mockApi=api;
+  // One fake robot per call: the first requestDevice() gives robot A (window.__bot), the next gives robot B (window.__bots[1]).
+  function makeRobot(name, id, bot) {
+    const C = (uuid, props) => { const c = new Char(uuid, props); c.bot = bot; return c; };
+    const api=C('00010002',{write:true,writeWithoutResponse:true,notify:true});
+    const anti=C('00020005',{write:false,writeWithoutResponse:true});
+    const dfu=C('00020002',{notify:true});
+    const bat=C('2a19',{read:true});
+    const svc={ '00010001-574f-4f20-5370-6865726f2121':{getCharacteristic:async()=>api},
+      '00020001-574f-4f20-5370-6865726f2121':{getCharacteristic:async u=>u.startsWith('00020005')?anti:dfu},
+      'battery_service':{getCharacteristic:async()=>bat} };
+    const device=new EventTarget(); device.name=name; device.id=id;
+    device.gatt={connected:false, connect:async()=>{device.gatt.connected=true; return {getPrimaryService:async u=>svc[u]};}, disconnect(){device.gatt.connected=false; clearInterval(api.timer); device.dispatchEvent(new Event('gattserverdisconnected'));}};
+    return { device, api };
+  }
+  const robots = [makeRobot('SM-TEST', 'mock123', window.__bot),
+                  makeRobot('SM-TEST2', 'mock456', window.__bot2 = {x:0,y:0,h:0,cmdH:0,cmdS:0,t:0,pitch:0,roll:0,leds:[]})];
+  window.__bots = [window.__bot, window.__bot2];
+  window.__mockDevices = robots.map(r => r.device);
+  // The chooser "picks" the first robot that isn't connected yet (or robot window.__pick, if set).
+  Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>{
+    if (window.__pick !== undefined) { const d = robots[window.__pick].device; window.__pick = undefined; return d; }
+    const free = robots.find(r => !r.device.gatt.connected); return (free || robots[0]).device; }, getAvailability:async()=>true}});
+  window.__mockApi=robots[0].api; window.__mockApi2=robots[1].api;
 })();

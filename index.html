@@ -25,7 +25,24 @@
   .pill.ok { color: var(--ok); border-color: #2c5a45; }
   .pill.busy { color: var(--warn); border-color: #5c4a26; }
   .pill.bad { color: var(--bad); border-color: #5c2e2e; }
-  #cgRaceRow[hidden], #cgFollowRow[hidden], #cgCurlRow[hidden] { display: none; }
+  #cgRaceRow[hidden], #cgFollowRow[hidden], #cgCurlRow[hidden], #padRow[hidden] { display: none; }
+  .padbox { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0 8px; }
+  .robotrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 4px; border-bottom: 1px solid var(--line); border-radius: 6px; }
+  .robotrow.driving { background: rgba(76,194,255,.07); }
+  .robotrow.flash { animation: flash .6s; }
+  .robotrow .right { flex-basis: 100%; margin-left: 36px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .robotrow .rbColour { width: 28px; height: 24px; padding: 0; border: none; background: none; }
+  .robotrow .rbLabel { width: 110px; }
+  .robotrow .rbLive { flex-basis: 100%; margin: 0 0 0 36px; }
+  .robotrow .rbDev { white-space: nowrap; }
+  .meter { display: inline-block; width: 80px; height: 8px; background: #1d222b; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+  .meter > span { display: block; height: 100%; width: 100%; background: var(--accent); transition: width .1s; }
+  #padHelp { position: fixed; inset: 0; z-index: 210; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+  #padHelp[hidden] { display: none; }
+  #padHelp .card { max-width: 620px; width: calc(100% - 40px); }
+  .padmap { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .padmap th { text-align: left; white-space: nowrap; padding: 4px 10px 4px 0; color: var(--muted); font-weight: 600; vertical-align: top; }
+  .padmap td { padding: 4px 0; border-bottom: 1px solid var(--line); }
   #sight { position: fixed; inset: 0; z-index: 200; background: #07090c; display: flex; flex-direction: column; }
   #sight[hidden] { display: none; }
   #sight .bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #11151b; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -117,6 +134,31 @@
 </style>
 </head>
 <body>
+<div id="padHelp" hidden>
+  <div class="card">
+    <h2>Xbox controller <span class="right"><button class="small" id="padHelpClose">Close (Esc)</button></span></h2>
+    <table class="padmap">
+      <tr><th>Left stick</th><td><b>Arcade</b>: point the way to go, push further to go faster · <b>Racing</b>: steer · <b>Tank</b>: left motor</td></tr>
+      <tr><th>Right stick</th><td>Turn on the spot (Arcade, and Racing while stopped) · <b>Tank</b>: right motor</td></tr>
+      <tr><th>Right stick click</th><td>Set the way the ball faces as forward</td></tr>
+      <tr><th>RT / LT</th><td><b>Racing</b>: throttle / brake; keep holding LT when stopped to reverse</td></tr>
+      <tr><th>LT quick tap</th><td>While driving and turning: spin! (tick Tricks to score them)</td></tr>
+      <tr><th>LB (hold)</th><td>Precision: a third of the max speed</td></tr>
+      <tr><th>RB</th><td>Turbo burst (uses a third of the meter; it refills slowly)</td></tr>
+      <tr><th>B</th><td><b>STOP</b>, always</td></tr>
+      <tr><th>A</th><td>Confirm: the main button of the open Play tab (Go, Play, Start…)</td></tr>
+      <tr><th>X</th><td>Next light colour (not while the camera is tracking the ball)</td></tr>
+      <tr><th>D-pad ▲ ▼</th><td>Max speed up / down</td></tr>
+      <tr><th>D-pad ◀ ▶</th><td>Play the macro saved on that side</td></tr>
+      <tr><th>View + ◀ / ▶</th><td>Record a macro on that side; press again to save it</td></tr>
+      <tr><th>View</th><td>Switch mode: Arcade → Racing → Tank</td></tr>
+      <tr><th>Left stick click</th><td>🎥 Camera director on / off: the right stick pans the camera view, D-pad ▲▼ zooms, right-stick click resets</td></tr>
+      <tr><th>Curling (your turn)</th><td>Right stick aims (hold LB for fine aim), <b>hold A</b> to charge (the rumble builds, then eases off again), let go to throw</td></tr>
+      <tr><th>Menu</th><td>Show / hide this help</td></tr>
+    </table>
+    <p class="hint">Chrome only reads the controller in the tab that's in front. If it's paired with an Xbox too, the Xbox may take it back when it's switched on.</p>
+  </div>
+</div>
 <div id="sight" hidden>
   <div class="bar"><b>What Claude sees</b><span class="muted" id="sightInfo"></span><span style="flex:1"></span>
     <label class="chk"><input type="checkbox" id="sightLabels" checked> Grid numbers</label>
@@ -141,8 +183,12 @@
 <main>
   <!-- ============ LEFT: CONTROL ============ -->
   <div class="col">
+    <section class="card" id="robotsCard">
+      <h2>Robots</h2>
+      <div id="robotList"><p class="hint" style="margin:0">Connect a robot to start.</p></div>
+    </section>
     <section class="card disabled-when-off" id="driveCard">
-      <h2>Drive <span class="right"><span class="pill busy" id="modeBadge"></span><span class="muted" id="driveReadout">0 / 0°</span></span></h2>
+      <h2>Drive <span class="right"><span class="pill" id="driveRobot" hidden title="The robot the pad, keys, controller and phone tilt drive"></span><span class="pill busy" id="modeBadge"></span><span class="muted" id="driveReadout">0 / 0°</span></span></h2>
       <canvas id="joy" width="300" height="300"></canvas>
       <div class="row"><label for="maxSpeed">Max speed</label><input id="maxSpeed" type="range" min="20" max="255" value="140"><span class="val" id="maxSpeedV">140</span></div>
       <div class="row" style="gap:8px"><label for="boostOn" style="min-width:0">Start-up boost</label><input type="checkbox" id="boostOn" checked>
@@ -151,18 +197,28 @@
       <div class="row"><button class="small" id="btnCalibrate">Calibrate for this surface</button></div>
       <p class="hint" id="boostInfo" style="margin:-2px 0 8px"></p>
       <div class="row"><label for="tilt">Phone tilt</label><input id="tilt" type="checkbox"><span class="hint" id="tiltInfo" style="flex:1">Steer by tilting this phone or tablet</span></div>
+      <div class="padbox">
+        <div class="row" style="gap:8px;margin-bottom:4px"><span id="padName" class="muted" style="flex:1">🎮 No controller. Pair an Xbox controller over Bluetooth, then press any button on it.</span><button class="small" id="btnPadHelp">Controller help</button></div>
+        <div class="row" id="padRow" hidden style="gap:8px;flex-wrap:wrap">
+          <select id="padMode" title="View button switches mode"><option value="arcade">Arcade</option><option value="racing">Racing</option><option value="tank">Tank</option></select>
+          <span class="muted" title="RB: a burst of speed. The meter refills slowly.">Turbo</span><span class="meter"><span id="padTurbo"></span></span>
+          <label class="chk"><input type="checkbox" id="padRumble" checked> Rumble</label>
+          <label class="chk" title="A quick LT tap while driving and turning makes the ball spin. Tricks mode scores them."><input type="checkbox" id="padTricks"> Tricks</label><span class="val" id="padTrickScore"></span>
+        </div>
+        <p class="hint" id="padStatus" style="margin:4px 0 0"></p>
+      </div>
       <button class="stopbtn danger" id="btnStop">STOP (Space)</button>
-      <p class="hint">Drag the pad, or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys. A connected gamepad's left stick also works.</p>
+      <p class="hint">Drag the pad, or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, or an Xbox controller (B always stops). With two robots, <kbd>Tab</kbd> swaps which one you drive.</p>
     </section>
 
     <section class="card" id="orientCard">
-      <h2>3D orientation <span class="right"><button class="small" id="btnSphereStyle">Glass look</button></span></h2>
+      <h2>3D orientation <span class="pill viewBadge" hidden title="These details are for this robot. Choose another in the Robots card."></span><span class="right"><button class="small" id="btnSphereStyle">Glass look</button></span></h2>
       <canvas class="square" id="orient"></canvas>
       <p class="hint" style="margin:8px 0 0">Live from the Attitude sensor. Drag to turn the view; double-click to reset it.</p>
     </section>
 
     <section class="card disabled-when-off">
-      <h2>Aim &amp; lights</h2>
+      <h2>Aim &amp; lights <span class="pill viewBadge" hidden title="These controls are for this robot. Choose another with Show details in the Robots card."></span></h2>
       <div class="row"><label for="aim">Aim heading</label><input id="aim" type="range" min="0" max="359" value="0"><span class="val" id="aimV">0°</span></div>
       <div class="row"><span class="muted" style="flex:1">Turn until the blue tail light faces you, then:</span><button id="btnSetForward" class="small">Set as forward</button></div>
       <div class="row"><label for="ledMode">LED mode</label>
@@ -177,10 +233,11 @@
       <div class="row"><label for="ledColor">Main LED</label><input id="ledColor" type="color" value="#00a2ff"><button class="small" data-color="#ff0000">Red</button><button class="small" data-color="#00ff00">Green</button><button class="small" data-color="#0000ff">Blue</button><button class="small" data-color="#000000">Off</button></div>
       <div class="row"><label for="backLed">Tail light</label><input id="backLed" type="range" min="0" max="255" value="0"><span class="val" id="backLedV">0</span></div>
       <div class="row"><label for="stab">Stabilisation</label><input id="stab" type="checkbox" checked><span class="hint">Turn off to roll the ball by hand and watch the IMU</span></div>
+      <p class="hint" id="ledNote" style="margin:4px 0 0"></p>
     </section>
 
     <section class="card disabled-when-off">
-      <h2>Motor test</h2>
+      <h2>Motor test <span class="pill viewBadge" hidden title="These controls are for this robot. Choose another with Show details in the Robots card."></span></h2>
       <div class="row"><label for="mL">Left motor</label><input id="mL" type="range" min="-255" max="255" value="120"><span class="val" id="mLV">120</span></div>
       <div class="row"><label for="mR">Right motor</label><input id="mR" type="range" min="-255" max="255" value="120"><span class="val" id="mRV">120</span></div>
       <div class="row"><button id="btnMotorRun">Run for 1 s</button><button id="btnMotorSpin" class="small">Spin preset</button><button id="btnMotorOff" class="small">Motors off</button></div>
@@ -188,7 +245,7 @@
     </section>
 
     <section class="card disabled-when-off">
-      <h2>Collision detection</h2>
+      <h2>Collision detection <span class="pill viewBadge" hidden title="These details are for this robot. Choose another in the Robots card."></span></h2>
       <div class="row"><label for="colSens">Threshold</label><input id="colSens" type="range" min="15" max="150" value="50"><span class="val" id="colSensV">50</span></div>
       <div class="row"><button id="btnCollision">Enable</button><span class="muted">Hits: <b id="colCount">0</b></span></div>
       <div id="colLast" class="hint mono"></div>
@@ -200,7 +257,7 @@
   <div class="col">
     <div class="grid2">
       <section class="card">
-        <h2>Power <span class="right"><button class="small disabled-when-off" id="btnPollPower">Refresh</button></span></h2>
+        <h2>Power <span class="pill viewBadge" hidden title="These details are for this robot. Choose another in the Robots card."></span><span class="right"><button class="small disabled-when-off" id="btnPollPower">Refresh</button></span></h2>
         <div class="row" style="align-items:baseline;gap:16px">
           <div><div class="big" id="volt">–</div><div class="muted">battery voltage</div></div>
           <div><div class="big" id="pct">–</div><div class="muted" id="pctLabel">charge (estimated)</div></div>
@@ -213,7 +270,7 @@
       </section>
 
       <section class="card">
-        <h2>Device <span class="right"><button class="small disabled-when-off" id="btnInfo">Re-read</button></span></h2>
+        <h2>Device <span class="pill viewBadge" hidden title="These details are for this robot. Choose another in the Robots card."></span><span class="right"><button class="small disabled-when-off" id="btnInfo">Re-read</button></span></h2>
         <dl class="kv" id="info"><dt class="muted">Not connected</dt><dd></dd></dl>
       </section>
     </div>
@@ -402,12 +459,12 @@
     </section>
 
     <section class="card">
-      <h2>Link health <span class="right"><button class="small disabled-when-off" id="btnPing">Ping</button><button class="small" id="btnResetStats">Reset</button></span></h2>
+      <h2>Link health <span class="pill viewBadge" hidden title="These details are for this robot. Choose another in the Robots card."></span><span class="right"><button class="small disabled-when-off" id="btnPing">Ping</button><button class="small" id="btnResetStats">Reset</button></span></h2>
       <div class="stats" id="stats"></div>
     </section>
 
     <section class="card">
-      <h2>Sensor stream
+      <h2>Sensor stream <span class="pill viewBadge" hidden title="These details are for this robot. Choose another in the Robots card."></span>
         <span class="right">
           <select id="interval" title="Sample interval">
             <option value="50">50 ms (20 Hz)</option>
@@ -595,11 +652,12 @@ class Sphero extends EventTarget {
   }
   _emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
-  async request() {
+  async request(taken = []) {
     const device = await navigator.bluetooth.requestDevice({
       filters: [{ namePrefix: 'SM-' }, { services: [UUID.apiService] }],
       optionalServices: [UUID.apiService, UUID.dfuService, 'battery_service'],
     });
+    if (taken.includes(device)) { const e = new Error(`${device.name || 'That robot'} is already connected in this page. Pick the other one.`); e.name = 'AlreadyConnected'; throw e; }
     if (this.device && this.device !== device) this.device.removeEventListener('gattserverdisconnected', this._onDisconnect);
     this.device = device;
     device.addEventListener('gattserverdisconnected', this._onDisconnect);
@@ -852,10 +910,11 @@ const state = {
   sensorTimes: [], lastSample: {}, recording: [], unsupported: new Set(),
   echo: { last: null, sum: 0, n: 0 }, collisions: 0, collisionOn: false,
   lastHeading: 0, lastSent: { speed: 0, heading: 0 }, aiming: false,
-  keys: new Set(), joy: { active: false, x: 0, y: 0, id: null }, pad: { x: 0, y: 0 },
+  keys: new Set(), joy: { active: false, x: 0, y: 0, id: null }, pad: { x: 0, y: 0 }, padCmd: null,
   tilt: { on: false, calib: null, x: 0, y: 0, seen: false },
   mode: null, modeAC: null, lastDriveAt: 0, voltage: null,
   cam: { az: -35, el: 28 }, sphereStyle: 'solid',
+  led: { colour: '#00a2ff', mode: 'manual' }, backLed: 0, stab: true,   // robot A's light, tail light and stabilisation (the Aim & lights panel may be showing robot B)
 };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('sphero.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -1019,7 +1078,8 @@ sphero.addEventListener('status', async e => {
 });
 
 async function onConnected() {
-  try { await sphero.setStabilization($('#stab').checked); } catch (e) { log('ERR', e.message); }
+  try { await sphero.setStabilization(state.stab); } catch (e) { log('ERR', e.message); }
+  claimRobotColour(robots[0]);                              // its remembered colour (or another one, if robot B already has it)
   led.last = null; ledTick(true); applyBackLED();
   await readInfo();
   if (map.on) await setMapping(true);
@@ -1028,8 +1088,10 @@ async function onConnected() {
 }
 
 $('#btnConnect').onclick = async () => {
-  try { await sphero.request(); }
+  if (sphero.connected) return connectExtraRobot();         // B47: "Connect another" adds a second robot
+  try { await sphero.request(robots.filter(r => !r.primary && r.sphero.device).map(r => r.sphero.device)); }
   catch (e) {
+    if (e.name === 'AlreadyConnected') { log('INFO', e.message); return; }
     if (e.name !== 'NotFoundError') { log('ERR', 'connect: ' + e.message); setStatus('bad', 'Connect failed'); }
     else if (!sphero.connected) setStatus('', 'Disconnected');
   }
@@ -1045,6 +1107,256 @@ $('#btnSleep').onclick = async () => {
   try { await sphero.sleep(); log('INFO', 'sleep command accepted. The robot will disconnect shortly.'); } catch (e) { log('ERR', e.message); }
 };
 window.addEventListener('beforeunload', () => { try { sphero.disconnect(); } catch {} });
+
+/* ---------- robots (backlog B47: more than one Mini in one page) ----------
+   Robot A is the main robot: it's the global `sphero` + `state`, and every existing feature (autopilot, map,
+   camera, games, scripts, Claude) works on it. Further robots each get their own Sphero connection and their
+   own small state (sensors, position, heading, boost timing, battery, light), are listed in the Robots card,
+   and can be picked as the one the manual controls drive (pad, keys, Xbox controller, phone tilt).
+   STOP, Space and the controller's B stop every robot. */
+const ROBOT_TEAM = [{ id: 'a', colour: '#00a2ff', name: 'Blue' }, { id: 'b', colour: '#00ff00', name: 'Green' }, { id: 'c', colour: '#ff8000', name: 'Orange' }];
+const MAX_ROBOTS = 2;
+const robotMetaAll = store.get('robots.meta', {});
+function robotMeta(r) {
+  const key = r.sphero.device && (r.sphero.device.id || r.sphero.device.name), m = key && robotMetaAll[key];
+  return { label: (m && m.label) || r.team.name, colour: (m && m.colour) || r.team.colour };
+}
+function saveRobotMeta(r, patch) {
+  const key = r.sphero.device && (r.sphero.device.id || r.sphero.device.name); if (!key) return;
+  robotMetaAll[key] = { ...robotMeta(r), ...patch }; store.set('robots.meta', robotMetaAll); renderRobots(true);
+}
+function newRobotState() {
+  return { lastSample: {}, lastSent: { speed: 0, heading: 0 }, lastReq: { speed: 0, heading: 0 }, lastHeading: 0, headingOffset: 0,
+           voltage: null, collisions: 0, boostUntil: 0, boostTimer: null, pollTimer: null, connectedAt: 0, status: 'disconnected',
+           activeFields: [], sensorTimes: [] };
+}
+const robots = [{ id: 'a', primary: true, team: ROBOT_TEAM[0], sphero, st: state }];
+let driveRobotId = 'a', viewRobotId = 'a';
+/* the robot whose details the Power, Device, Sensor stream, 3D, Collision and Link health panels show */
+function viewR() { const r = robotById(viewRobotId); return r && (r.primary || r.sphero.connected) ? r : robots[0]; }
+function selectViewRobot(id) {
+  const r = robotById(id); if (!r || (!r.primary && !r.sphero.connected)) return;
+  if (viewR() !== r) endAiming(viewR());                    // don't leave a robot stuck aiming when the panel moves on
+  viewRobotId = id;
+  charts.forEach(c => c.clear());                          // don't mix two robots' readings in one chart
+  const st = r.primary ? state : r.st;
+  buildValueTable(st.activeFields || []);
+  showPower(st.voltage, r.primary ? null : '…');
+  if (!r.primary && st.poll) st.poll();                    // fresh battery reading and state straight away
+  $('#colCount').textContent = st.collisions || 0; $('#colLast').textContent = '';
+  orientDirty = true; readInfo(); renderStats(); syncAimLightsPanel(); renderRobots(true);
+}
+const robotById = id => robots.find(r => r.id === id);
+/* the robot the manual controls drive: the picked one if it's connected, else robot A */
+function driveTarget() { const r = robotById(driveRobotId); return r && (r.primary || r.sphero.connected) ? r : robots[0]; }
+const drvSt = () => driveTarget().st;
+function selectDriveRobot(id) {
+  const r = robotById(id); if (!r || (!r.primary && !r.sphero.connected)) return false;
+  if (driveRobotId === id) return true;
+  stopDrive(); driveRobotId = id;
+  if (typeof ctl !== 'undefined') { ctl.racing.heading = null; ctl.aimHeading = null; }
+  log('INFO', `the controls now drive ${robotMeta(r).label}${r.primary ? ' (robot A)' : ''}`);
+  renderRobots(true); return true;
+}
+/* Tab: drive the other robot (and move the panels along if they were showing the one you drove) */
+function swapDriveRobot() {
+  const live = robots.filter(r => r.primary ? sphero.connected : r.sphero.connected);
+  if (live.length < 2) return false;                        // one robot: let Tab move around the page as usual
+  const cur = driveTarget(), next = live[(live.indexOf(cur) + 1) % live.length];
+  const follow = viewR() === cur;
+  selectDriveRobot(next.id);
+  if (follow) selectViewRobot(next.id);
+  return true;
+}
+/* ---- colours: each robot's colour is its light, and no two robots may look alike ---- */
+const SPARE_COLOURS = ['#00ff00', '#ff8000', '#ff00ff', '#ffff00', '#00ffff', '#00a2ff', '#ff0000', '#8000ff', '#ffffff'];
+const robotColour = r => r.primary ? state.led.colour : robotMeta(r).colour;
+function coloursAlike(a, b) {
+  if (!a || !b) return false;
+  const A = hexToRgb(a), B = hexToRgb(b);
+  if (Math.max(...A) < 40 || Math.max(...B) < 40) return false;          // "off" can be shared
+  const [ha, sa, va] = rgbHsv(...A), [hb, sb, vb] = rgbHsv(...B);
+  if (sa < 0.25 || sb < 0.25) return sa < 0.25 && sb < 0.25 && Math.abs(va - vb) < 0.35;   // whites and greys
+  return Math.min(Math.abs(ha - hb), 360 - Math.abs(ha - hb)) < 30;
+}
+/* the robot whose colour is too close to `hex`, or null */
+function colourClash(r, hex) { return robots.find(o => o !== r && (o.primary || o.sphero.connected) && coloursAlike(hex, robotColour(o))) || null; }
+function setRobotColour(r, hex) {
+  const clash = colourClash(r, hex);
+  if (clash) { const t = `That colour is too close to ${robotMeta(clash).label}'s. Each robot needs its own colour.`; log('INFO', t); if (viewR() === r) { ledClashNote(t); $('#ledColor').value = robotColour(r); } renderRobots(true); return false; }
+  if (Math.max(...hexToRgb(hex)) >= 40) saveRobotMeta(r, { colour: hex });   // "off" isn't a team colour
+  if (r.primary) { state.led.colour = hex; state.led.mode = 'manual'; ledTick(true); }
+  else if (r.sphero.connected) r.sphero.setMainLED(...hexToRgb(hex));
+  if (viewR() === r) { $('#ledColor').value = hex; if (r.primary) $('#ledMode').value = 'manual'; if (performance.now() - ledClashShown > 300) $('#ledNote').textContent = r.primary ? '' : $('#ledNote').textContent; }
+  return true;
+}
+/* on connect: use the robot's remembered colour, or the first spare one if another robot already has it */
+function claimRobotColour(r) {
+  let c = robotMeta(r).colour;
+  if (colourClash(r, c)) { c = SPARE_COLOURS.find(x => !colourClash(r, x)) || c; log('INFO', `${robotMeta(r).label}'s usual colour is taken, so it's ${c} for now`); }
+  setRobotColour(r, c);
+}
+function robotLed(r, hex) { return setRobotColour(r, hex); }
+/* drive an extra robot: the same start-up boost as robot A (shared kick / min settings), its own timing */
+function robotSend(r, speed, heading) {
+  if (r.primary) { sendDrive(speed, heading); return; }
+  const st = r.st, now = performance.now(), s = st.lastSample; let eff = speed;
+  if (boost.on && speed > 0) {
+    eff = Math.max(speed, boost.min);
+    const rolling = s.t && Date.now() - s.t < 500 && 'velX' in s && Math.hypot(s.velX, s.velY) > 6;
+    if (st.lastReq.speed === 0 && !rolling && now > st.boostUntil) {
+      st.boostUntil = now + boost.ms; clearTimeout(st.boostTimer);
+      st.boostTimer = setTimeout(() => { const q = st.lastReq; if (q.speed > 0 && r.sphero.connected) r.sphero.drive(Math.max(q.speed, boost.min), q.heading); }, boost.ms);
+    }
+    if (now < st.boostUntil) eff = Math.max(eff, boost.start);
+  }
+  st.lastReq = { speed, heading }; r.sphero.drive(eff, heading);
+}
+function stopExtraRobots() {
+  for (const r of robots) if (!r.primary && r.sphero.connected) {
+    clearTimeout(r.st.boostTimer); r.sphero.drive(0, r.st.lastHeading);
+    r.st.lastSent = { speed: 0, heading: r.st.lastHeading }; r.st.lastReq = { speed: 0, heading: r.st.lastHeading };
+  }
+}
+/* sensors for an extra robot: the same sensors and rate as robot A (Sensor stream panel), always including
+   attitude, position and velocity, which the Robots card and driving need */
+function extraLayout() {
+  const ids = new Set([...selectedSensors().map(g => g.id), 'att', 'loc', 'vel']);
+  return buildFieldLayout(SENSORS.filter(g => ids.has(g.id)));
+}
+async function streamExtra(r) {
+  const L = extraLayout(); r.st.activeFields = L.fields;
+  try { await r.sphero.setSensorStreaming(+$('#interval').value || 100, L.mask, L.extMask); }
+  catch (e) { log('ERR', `${robotMeta(r).label}: sensors: ${e.message}`); }
+  if (viewR() === r) buildValueTable(L.fields);
+}
+function restreamExtras() { for (const r of robots) if (!r.primary && r.sphero.connected) streamExtra(r); }
+function extraSensorPacket(r, d) {
+  const floats = f32s(d), fields = r.st.activeFields;
+  if (floats.length !== fields.length) return;                          // ignore the odd stray sample
+  const s = { t: Date.now() }; fields.forEach((f, i) => { s[f.key] = floats[i] * f.scale; });
+  if (r.st.voltage) s.battery = r.st.voltage;
+  r.st.lastSample = s; r.st.sensorTimes.push(performance.now()); if (r.st.sensorTimes.length > 40) r.st.sensorTimes.shift();
+  if (viewR() === r) showSample(s, fields);
+}
+async function setupExtraRobot(r) {
+  const sp = r.sphero, st = r.st;
+  st.connectedAt = Date.now(); st.lastSent = { speed: 0, heading: 0 }; st.lastReq = { speed: 0, heading: 0 }; st.lastHeading = 0;
+  try { await sp.setStabilization(true); } catch {}
+  st.backLed = 0; st.stab = true; claimRobotColour(r); sp.setBackLED(0);
+  await streamExtra(r);
+  try { await sp.configureCollision(+$('#colSens').value || 50); } catch {}
+  const poll = async () => {
+    try { st.voltage = await sp.batteryVoltage(); if (viewR() === r) showPower(st.voltage); } catch {}
+    if (viewR() === r) { try { const b = await sp.batteryState(); $('#batState').textContent = BATTERY_STATES[b] || `code ${b}`; } catch (e) { if (e.code) $('#batState').textContent = 'not reported'; } }
+  };
+  st.poll = poll; await poll(); clearInterval(st.pollTimer); st.pollTimer = setInterval(poll, 5000);
+}
+function makeExtraRobot() {
+  const team = ROBOT_TEAM[robots.length] || ROBOT_TEAM[ROBOT_TEAM.length - 1];
+  const r = { id: team.id, primary: false, team, sphero: new Sphero(), st: newRobotState() };
+  r.sphero.addEventListener('log', e => { if (/anti-DoS/.test(e.detail.text)) return; log(e.detail.dir, `[${robotMeta(r).label}] ${e.detail.text}`); });   // its errors show in the log too
+  r.sphero.addEventListener('async', e => {
+    const p = e.detail;
+    if (p.did === DEV.SENSOR && p.cid === 0x02) extraSensorPacket(r, p.data);
+    else if (p.did === DEV.SENSOR && p.cid === 0x12) {
+      r.st.collisions++; if (driveTarget() === r) padRumble('bump'); flashRobotRow(r);
+      if (viewR() === r) { $('#colCount').textContent = r.st.collisions; const card = $('#colCount').closest('.card'); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
+    }
+  });
+  r.sphero.addEventListener('status', async e => {
+    const st = e.detail.state; r.st.status = st;
+    if (st === 'connected') { log('INFO', `connected to ${e.detail.name} as ${robotMeta(r).label} (robot ${r.id.toUpperCase()})`); r.sphero.resetStats(); await setupExtraRobot(r); }
+    if (st === 'disconnected') {
+      clearInterval(r.st.pollTimer); r.st.pollTimer = null; clearTimeout(r.st.boostTimer);
+      log('INFO', `${robotMeta(r).label} disconnected`);
+      if (driveRobotId === r.id) { driveRobotId = 'a'; log('INFO', 'the controls drive robot A again'); }
+      if (viewRobotId === r.id) selectViewRobot('a');
+    }
+    renderRobots(true);
+  });
+  return r;
+}
+async function connectExtraRobot() {
+  let r = robots.find(x => !x.primary && !x.sphero.connected);
+  if (!r) {
+    if (robots.length >= MAX_ROBOTS) { log('INFO', `Up to ${MAX_ROBOTS} robots for now.`); return; }
+    r = makeExtraRobot(); robots.push(r);
+  }
+  try { await r.sphero.request(robots.filter(x => x !== r && x.sphero.device).map(x => x.sphero.device)); }
+  catch (e) {
+    if (e.name === 'AlreadyConnected') log('INFO', e.message);
+    else if (e.name !== 'NotFoundError') log('ERR', 'connect another: ' + e.message);
+    if (!r.sphero.device) robots.splice(robots.indexOf(r), 1);
+  }
+  renderRobots(true);
+}
+async function identifyRobot(r) {
+  if (!r.sphero.connected) return;
+  const colour = robotMeta(r).colour, [R, G, B] = hexToRgb(colour);
+  for (let i = 0; i < 3; i++) {
+    r.sphero.setMainLED(255, 255, 255); r.sphero.setBackLED(255); await new Promise(z => setTimeout(z, 180));
+    r.sphero.setMainLED(0, 0, 0); r.sphero.setBackLED(0); await new Promise(z => setTimeout(z, 140));
+  }
+  if (r.primary) { led.last = null; ledTick(true); applyBackLED(); } else { r.sphero.setMainLED(R, G, B); r.sphero.setBackLED(r.st.backLed || 0); }
+}
+async function robotSetForward(r) {
+  if (!r.sphero.connected) return;
+  if (r.primary) { $('#btnSetForward').click(); return; }
+  try { await r.sphero.resetHeading(); r.st.lastHeading = 0; r.st.lastSent = { speed: 0, heading: 0 }; log('INFO', `${robotMeta(r).label}: this direction is now forward`); }
+  catch (e) { log('ERR', e.message); }
+}
+function flashRobotRow(r) { const row = document.querySelector(`[data-robot="${r.id}"]`); if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } }
+let robotsRendered = '';
+function renderRobots(force) {
+  const box = $('#robotList'); if (!box) return;
+  const pct = v => v ? Math.round(clamp((v - 3.5) / 0.7, 0, 1) * 100) + '%' : '–';
+  const rows = robots.map(r => {
+    const m = robotMeta(r), on = r.sphero.connected, s = r.st.lastSample, drive = driveTarget() === r, view = viewR() === r;
+    const pos = 'posX' in s ? `${s.posX.toFixed(0)}, ${s.posY.toFixed(0)} cm` : '–';
+    return { r, m, on, drive, view, key: [r.id, m.label, robotColour(r), on, drive, view, r.sphero.device && r.sphero.device.name].join('|'),
+             live: `${on ? 'connected' : r.sphero.device ? 'disconnected' : 'not connected'} · battery ${on ? pct(r.st.voltage) : '–'} · position ${on ? pos : '–'}` };
+  });
+  const sig = rows.map(x => x.key).join('#');
+  if (force || sig !== robotsRendered) {
+    robotsRendered = sig;
+    box.innerHTML = rows.map(({ r, m, on, drive, view }) => `
+      <div class="robotrow${drive ? ' driving' : ''}" data-robot="${r.id}">
+        <input type="color" class="rbColour" value="${robotColour(r)}" title="This robot's colour (its light). Each robot needs its own.">
+        <input type="text" class="rbLabel" value="${m.label.replace(/"/g, '&quot;')}" maxlength="16" title="Name this robot">
+        <span class="muted rbDev">${r.id.toUpperCase()}${r.sphero.device ? ' · ' + (r.sphero.device.name || '') : ''}</span>
+        <span class="right">
+          <button class="small rbDrive${drive ? ' primary' : ''}" ${on || r.primary ? '' : 'disabled'} title="The pad, keys, Xbox controller and phone tilt drive this robot">${drive ? 'Driving' : 'Drive this'}</button>
+          <button class="small rbView${view ? ' primary' : ''}" ${on || r.primary ? '' : 'disabled'} title="Show this robot in the Power, Device, Sensor stream, 3D, Collision and Link health panels">${view ? 'Showing details' : 'Show details'}</button>
+          <button class="small rbIdent" ${on ? '' : 'disabled'} title="Flash its lights">Identify</button>
+          <button class="small rbFwd" ${on ? '' : 'disabled'} title="Make the way it faces 'forward'">Set forward</button>
+          ${r.primary ? '' : on ? '<button class="small rbDisc">Disconnect</button>' : r.sphero.device ? '<button class="small rbRecon">Reconnect</button><button class="small rbForget">Remove</button>' : ''}
+        </span>
+        <div class="hint rbLive"></div>
+      </div>`).join('') + (sphero.connected && robots.length < MAX_ROBOTS ? '<p class="hint" style="margin:6px 0 0">Wake your other Mini and press <b>Connect another</b> (top right) to add it.</p>' : '');
+    box.querySelectorAll('.robotrow').forEach(row => {
+      const r = robotById(row.dataset.robot);
+      row.querySelector('.rbColour').onchange = e => { if (!setRobotColour(r, e.target.value)) e.target.value = robotColour(r); };
+      row.querySelector('.rbLabel').onchange = e => saveRobotMeta(r, { label: e.target.value.trim() || r.team.name });
+      row.querySelector('.rbDrive').onclick = () => selectDriveRobot(r.id);
+      row.querySelector('.rbView').onclick = () => selectViewRobot(r.id);
+      row.querySelector('.rbIdent').onclick = () => identifyRobot(r);
+      row.querySelector('.rbFwd').onclick = () => robotSetForward(r);
+      const q = (c, fn) => { const b = row.querySelector(c); if (b) b.onclick = fn; };
+      q('.rbDisc', () => { stopExtraRobots(); r.sphero.disconnect(); });
+      q('.rbRecon', async () => { try { await r.sphero.open(); } catch (e) { log('ERR', 'reconnect: ' + e.message); } });
+      q('.rbForget', () => { if (driveRobotId === r.id) driveRobotId = 'a'; if (viewRobotId === r.id) selectViewRobot('a'); robots.splice(robots.indexOf(r), 1); renderRobots(true); });
+    });
+  }
+  rows.forEach(({ r, live }) => { const el = box.querySelector(`[data-robot="${r.id}"] .rbLive`); if (el) el.textContent = live; });
+  const t = driveTarget(), badge = $('#driveRobot');
+  if (badge) { badge.hidden = robots.length < 2; badge.textContent = '● ' + robotMeta(t).label; badge.style.color = robotColour(t); }
+  const vm = robotMeta(viewR()), vc = robotColour(viewR());
+  document.querySelectorAll('.viewBadge').forEach(b => { b.hidden = robots.length < 2; b.textContent = '● ' + vm.label; b.style.color = vc; });
+}
+setInterval(() => renderRobots(false), 500);
+renderRobots(true);
+window.addEventListener('beforeunload', () => { for (const r of robots) if (!r.primary) try { r.sphero.disconnect(); } catch {} });
 
 /* ---------- device info ---------- */
 const ver = d => d.length >= 6 ? `${u16(d, 0)}.${u16(d, 2)}.${u16(d, 4)}` : hex(d);
@@ -1062,13 +1374,15 @@ const INFO = [
   ['Robot uptime', DEV.SYS, 0x39, d => dur(uint(d))],
 ];
 async function readInfo() {
+  const sp = viewR().sphero;                               // B47: the robot chosen with "Show details"
+  if (!sp.connected) return;
   const dl = $('#info'); dl.innerHTML = '';
   const add = (k, v) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); return dd; };
-  add('Name', sphero.device?.name || '–');
-  add('Web Bluetooth id', sphero.device?.id || '–');
+  add('Name', sp.device?.name || '–');
+  add('Web Bluetooth id', sp.device?.id || '–');
   for (const [label, did, cid, parse] of INFO) {
     const dd = add(label, '…');
-    try { const p = await sphero.call(did, cid, [], { timeout: 1500 }); dd.textContent = p.data.length ? parse(p.data) : '(empty)'; }
+    try { const p = await sp.call(did, cid, [], { timeout: 1500 }); dd.textContent = p.data.length ? parse(p.data) : '(empty)'; }
     catch (e) { dd.textContent = e.code ? `not supported (${ERR[e.code] || e.code})` : `no reply`; dd.classList.add('muted'); }
   }
 }
@@ -1076,18 +1390,29 @@ $('#btnInfo').onclick = () => readInfo();
 
 /* ---------- power + keep-alive polling ---------- */
 const voltChart = new LineChart($('#chartVolt'), 'Battery', [{ label: 'voltage', color: '#3ecf8e' }], { len: 180, unit: 'V', min: 3.3, max: 4.4 });
+/* show a battery reading in the Power panel (for whichever robot "Show details" picked) */
+function showPower(v, stateText) {
+  if (stateText) $('#batState').textContent = stateText;
+  if (!v) { $('#volt').textContent = '–'; $('#pct').textContent = '–'; $('#batBar').style.width = '0%'; return; }
+  $('#volt').textContent = v.toFixed(2) + ' V';
+  // Single-cell LiPo, rough linear estimate (3.5 V empty to 4.2 V full)
+  const pct = Math.round(clamp((v - 3.5) / 0.7, 0, 1) * 100);
+  $('#pct').textContent = pct + '%';
+  const bar = $('#batBar'); bar.style.width = pct + '%'; bar.style.background = pct > 40 ? 'var(--ok)' : pct > 15 ? 'var(--warn)' : 'var(--bad)';
+  voltChart.push([v]);
+  const vb = document.getElementById('v_battery'); if (vb) vb.textContent = v.toFixed(2);
+}
 async function pollPower() {
+  if (viewR() !== robots[0]) { const r = viewR(); if (r.st.voltage) showPower(r.st.voltage); }   // Refresh while showing robot B
   if (!sphero.connected) return;
+  const showing = viewR() === robots[0];
   try {
-    const v = await sphero.batteryVoltage();
-    $('#volt').textContent = v.toFixed(2) + ' V'; state.voltage = v;
-    // Single-cell LiPo, rough linear estimate (3.5 V empty to 4.2 V full)
+    const v = await sphero.batteryVoltage(); state.voltage = v;
     const pct = Math.round(clamp((v - 3.5) / 0.7, 0, 1) * 100);
-    $('#pct').textContent = pct + '%';
-    const bar = $('#batBar'); bar.style.width = pct + '%'; bar.style.background = pct > 40 ? 'var(--ok)' : pct > 15 ? 'var(--warn)' : 'var(--bad)';
-    voltChart.push([v]);
-    const vb = document.getElementById('v_battery'); if (vb) vb.textContent = v.toFixed(2);
+    if (showing) showPower(v);
+    if (pct < 15 && !ctl.lowBatteryWarned) { ctl.lowBatteryWarned = true; padRumble('battery'); } else if (pct > 25) ctl.lowBatteryWarned = false;
   } catch (e) { if (!/timeout/.test(e.message)) log('ERR', e.message); }
+  if (!showing) return;
   if (!state.unsupported.has('batState')) {
     try { const s = await sphero.batteryState(); $('#batState').textContent = BATTERY_STATES[s] || `code ${s}`; }
     catch (e) { if (e.code) { state.unsupported.add('batState'); $('#batState').textContent = 'not reported'; } }
@@ -1104,29 +1429,31 @@ async function pollPower() {
 }
 $('#btnPollPower').onclick = () => pollPower();
 $('#btnPing').onclick = async () => {
-  try { const r = await sphero.echo(); state.echo.last = r.rtt; state.echo.sum += r.rtt; state.echo.n++; log('INFO', `ping ${r.rtt.toFixed(1)} ms${r.ok ? '' : ' (payload mismatch!)'}`); }
+  const V = viewR(), E = V.primary ? state.echo : (V.st.echo = V.st.echo || { last: null, sum: 0, n: 0 });
+  try { const r = await V.sphero.echo(); E.last = r.rtt; E.sum += r.rtt; E.n++; log('INFO', `ping ${r.rtt.toFixed(1)} ms${r.ok ? '' : ' (payload mismatch!)'}`); }
   catch (e) { log('ERR', 'ping: ' + e.message); }
 };
 
 /* ---------- link stats ---------- */
 function renderStats() {
-  const s = sphero.stats, up = sphero.connected ? dur(Date.now() - state.connStart) : '–';
-  const rate = sensorRate();
+  const V = viewR(), sp = V.sphero, s = sp.stats, E = V.primary ? state.echo : (V.st.echo || { last: null, sum: 0, n: 0 });
+  const up = sp.connected ? dur(Date.now() - (V.primary ? state.connStart : V.st.connectedAt)) : '–';
+  const rate = sensorRate(V.primary ? state.sensorTimes : V.st.sensorTimes);
   const items = [
-    ['Connected for', up], ['Ping (last)', state.echo.last ? state.echo.last.toFixed(0) + ' ms' : '–'],
-    ['Ping (avg)', state.echo.n ? (state.echo.sum / state.echo.n).toFixed(0) + ' ms' : '–'],
+    ['Connected for', up], ['Ping (last)', E.last ? E.last.toFixed(0) + ' ms' : '–'],
+    ['Ping (avg)', E.n ? (E.sum / E.n).toFixed(0) + ' ms' : '–'],
     ['Packets sent', s.tx], ['Packets received', s.rx], ['Async packets', s.async],
     ['Bytes out / in', `${s.txBytes} / ${s.rxBytes}`], ['Notifications', s.notifications],
-    ['Sensor rate', rate ? rate.toFixed(1) + ' Hz' : '–'], ['Write queue', sphero.writesInFlight],
+    ['Sensor rate', rate ? rate.toFixed(1) + ' Hz' : '–'], ['Write queue', sp.writesInFlight],
     ['Error replies', s.errResp, s.errResp > 0], ['Timeouts', s.timeouts, s.timeouts > 0],
     ['Checksum errors', s.chkErr, s.chkErr > 0], ['Framing errors', s.frameErr, s.frameErr > 0],
     ['Unmatched replies', s.unmatched, s.unmatched > 0],
   ];
   $('#stats').innerHTML = items.map(([k, v, w]) => `<div class="stat${w ? ' warn' : ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
 }
-$('#btnResetStats').onclick = () => { sphero.resetStats(); state.echo = { last: null, sum: 0, n: 0 }; renderStats(); };
-function sensorRate() {
-  const t = state.sensorTimes; if (t.length < 2 || performance.now() - t[t.length - 1] > 2000) return 0;
+$('#btnResetStats').onclick = () => { const V = viewR(); V.sphero.resetStats(); if (V.primary) state.echo = { last: null, sum: 0, n: 0 }; else V.st.echo = { last: null, sum: 0, n: 0 }; renderStats(); };
+function sensorRate(t = state.sensorTimes) {
+  if (t.length < 2 || performance.now() - t[t.length - 1] > 2000) return 0;
   return (t.length - 1) / ((t[t.length - 1] - t[0]) / 1000);
 }
 
@@ -1157,8 +1484,9 @@ function buildFieldLayout(groups) {
   return { fields, mask: mask >>> 0, extMask: extMask >>> 0 };
 }
 function buildValueTable(fields) {
+  const v = viewR().primary ? state.voltage : viewR().st.voltage;
   $('#values').innerHTML = fields.map(f => `<tr><td>${f.key}</td><td id="v_${f.key}">–</td><td>${f.unit}</td></tr>`).join('')
-    + `<tr><td>battery</td><td id="v_battery">${state.voltage ? state.voltage.toFixed(2) : '–'}</td><td>V</td></tr>`;
+    + `<tr><td>battery</td><td id="v_battery">${v ? v.toFixed(2) : '–'}</td><td>V</td></tr>`;
 }
 async function startStreaming() {
   const groups = selectedSensors();
@@ -1166,7 +1494,8 @@ async function startStreaming() {
   const { fields, mask, extMask } = buildFieldLayout(groups);
   const interval = +$('#interval').value;
   state.activeFields = fields; state.expectFloats = fields.length; state.mismatch = 0; state.rawMode = 0;
-  buildValueTable(fields); $('#streamWarn').textContent = '';
+  if (viewR().primary) buildValueTable(fields); $('#streamWarn').textContent = '';
+  restreamExtras();                                         // B47: other robots stream the same sensors
   try {
     await sphero.setSensorStreaming(interval, mask, extMask);
     state.streaming = true; $('#btnStream').textContent = 'Stop';
@@ -1202,25 +1531,30 @@ function onSensorPacket(data) {
   fields.forEach((f, i) => { sample[f.key] = floats[i] * f.scale; });
   if (state.voltage) sample.battery = state.voltage; // so CSV recordings include it
   state.lastSample = sample;
+  if (viewR().primary) showSample(sample, fields);
+  fuseRecord(sample);
+  mapOnSample();
+  pathDirty = true;
+}
+/* show a sample in the Sensor stream and 3D panels (for whichever robot "Show details" picked) */
+function showSample(sample, fields) {
   for (const f of fields) { const el = document.getElementById('v_' + f.key); if (el) el.textContent = fmt(sample[f.key]); }
   if ('pitch' in sample) attChart.push([sample.pitch, sample.roll, sample.yaw]);
   if ('accX' in sample) accChart.push([sample.accX, sample.accY, sample.accZ]);
   if ('gyroX' in sample) gyroChart.push([sample.gyroX, sample.gyroY, sample.gyroZ]);
-  if ($('#record').checked) { state.recording.push(sample); $('#recCount').textContent = state.recording.length + ' samples'; }
-  fuseRecord(sample);
-  mapOnSample();
-  orientDirty = pathDirty = true;
+  if ($('#record').checked) { state.recording.push({ robot: viewR().id, ...sample }); $('#recCount').textContent = state.recording.length + ' samples'; }
+  orientDirty = true;
 }
 
 function onCollision(d) {
   state.collisions++;
-  $('#colCount').textContent = state.collisions;
+  if (viewR().primary) $('#colCount').textContent = state.collisions;
   let txt = 'raw: ' + hex(d);
   if (d.length >= 16) txt = `accel x=${i16(d, 0)} y=${i16(d, 2)} z=${i16(d, 4)}  axis=${d[6]}  power x=${i16(d, 7)} y=${i16(d, 9)}  speed=${d[11]}  t=${u32(d, 12)}`;
-  $('#colLast').textContent = txt;
-  const card = $('#colCount').closest('.card'); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+  if (viewR().primary) { $('#colLast').textContent = txt; const card = $('#colCount').closest('.card'); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
   log('ASYNC', 'collision ' + txt);
   if ($('#ledCollision').checked) ledFlash([255, 0, 0], 350);
+  padRumble('bump');
   mapOnCollision();
   for (const fn of script.collisionHandlers) {
     try { const r = fn({ raw: d }); if (r && r.catch) r.catch(e => scriptLog('✗ in onCollision: ' + e.message, 'err')); }
@@ -1265,7 +1599,7 @@ function bodyRotation(s) {
 const capCanvas = document.createElement('canvas');
 function drawOrientation() {
   if (!orientDirty) return; orientDirty = false;
-  const { g, w, h } = sizeCanvas($('#orient')); const s = state.lastSample;
+  const { g, w, h } = sizeCanvas($('#orient')); const s = viewR().st.lastSample;   // robot A's st is state
   const cx = w / 2, cy = h / 2 - 8, r = Math.min(w, h) * 0.3;
   g.clearRect(0, 0, w, h);
   const R = bodyRotation(s);
@@ -1436,20 +1770,353 @@ const KEYMAP = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', 
 window.addEventListener('keydown', e => {
   if (isTyping(e)) return;
   if (e.code === 'Space') { e.preventDefault(); stopDrive(); return; }
+  if (e.code === 'Tab' && !e.altKey && !e.metaKey && !e.ctrlKey && swapDriveRobot()) { e.preventDefault(); return; }   // B47: Tab swaps which robot you drive
   if (KEYMAP[e.code]) { e.preventDefault(); state.keys.add(KEYMAP[e.code]); }
 });
 window.addEventListener('keyup', e => { if (KEYMAP[e.code]) state.keys.delete(KEYMAP[e.code]); });
 window.addEventListener('blur', () => state.keys.clear());
 
-function pollGamepad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const p = [...pads].find(Boolean);
-  if (!p) { state.pad.x = state.pad.y = 0; return; }
-  let x = p.axes[0] || 0, y = p.axes[1] || 0;
-  if (Math.hypot(x, y) < 0.15) x = y = 0;
-  state.pad.x = x; state.pad.y = y;
-  if (p.buttons[1]?.pressed) stopDrive();
+/* ---------- Xbox / standard gamepad (Chrome's Gamepad API) ----------
+   Standard layout: buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT (triggers are analogue 0..1), 8 View, 9 Menu,
+   10 left-stick click, 11 right-stick click, 12-15 D-pad up/down/left/right; axes 0/1 left stick, 2/3 right stick.
+   Driving modes: arcade (left stick points the way), racing (RT/LT + steer), tank (each stick drives one motor).
+   Arcade and racing feed driveTick() → sendDrive(), so the start-up boost, fences and keep-in-view all apply.
+   Tank drives the motors directly and has its own fence / keep-in-view guard (padTankGuard). */
+const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD_MODES = ['arcade', 'racing', 'tank'], PAD_MODE_NAMES = { arcade: 'Arcade', racing: 'Racing', tank: 'Tank' };
+const PAD_DEAD = 0.15, PAD_TURN_RATE = 150 /* °/s */, TURBO_COST = 0.34, TURBO_REFILL = 0.1 /* per s */, TURBO_MS = 700;
+const PAD_COLOURS = ['#ff0000', '#ff8000', '#ffff00', '#00ff00', '#00ffff', '#0040ff', '#ff00ff', '#ffffff'];
+const PAD_CONFIRM = { path: '#btnPathGo', macro: '#btnMacroPlay', game: '#btnGame', camgames: '#cgStart', script: '#btnScriptRun' };
+const ctl = {
+  gp: null, id: null, prev: [], polledAt: 0, mode: store.get('pad.mode', 'arcade'), precision: false,
+  rumbleOn: store.get('pad.rumble', true), rumbleUntil: 0, lowBatteryWarned: false,
+  viewDownAt: 0, viewUsed: false, aimingUntil: 0, aimHeading: null,
+  racing: { heading: null, brakeAt: 0 },
+  turbo: { level: 1, until: 0, heading: null },
+  tank: { active: false, l: 0, r: 0, sentAt: 0, busy: false, guardAt: 0 },
+  macro: { slots: store.get('pad.macros', { L: [], R: [] }), rec: null, t0: 0, events: [], playing: null },
+  trick: { on: store.get('pad.tricks', false), ltAt: 0, ltSpeed: 0, spin: null, score: 0, combo: 0, lastAt: 0, best: store.get('pad.trickBest', 0) },
+  toast: '', toastUntil: 0,
+};
+const padDz = v => Math.abs(v) < PAD_DEAD ? 0 : (v - Math.sign(v) * PAD_DEAD) / (1 - PAD_DEAD);
+/* B10 camera director: one zoom + pan shared by every camera view (Camera panel, Camera games, What Claude sees).
+   Pan is an offset of the view's centre, in video pixels, from where that view would normally centre. */
+const director = { on: false, zoom: 1, px: 0, py: 0 };
+function directorApply(v, w, h, vw, vh) {
+  if (!director.on || (director.zoom === 1 && !director.px && !director.py)) return v;
+  const cu0 = (w / 2 - v.ox) / v.sc, cv0 = (h / 2 - v.oy) / v.sc;
+  director.px = clamp(director.px, -cu0, vw - cu0); director.py = clamp(director.py, -cv0, vh - cv0);
+  const sc = v.sc * director.zoom, cu = cu0 + director.px, cv = cv0 + director.py;
+  return { sc, ox: w / 2 - cu * sc, oy: h / 2 - cv * sc };
 }
+function directorBadge(g, w) {
+  if (!director.on) return;
+  const t = `🎥 ×${director.zoom.toFixed(1)}`; g.font = '600 12px system-ui'; const tw = g.measureText(t).width;
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(w - tw - 18, 34, tw + 12, 18); g.fillStyle = '#f5c542'; g.textAlign = 'left'; g.fillText(t, w - tw - 12, 47);
+}
+function directorToggle() {
+  if (ctl.mode === 'tank' && !director.on) { padToast('Camera director needs the right stick: switch out of Tank mode first'); return; }
+  director.on = !director.on;
+  if (!director.on) { director.zoom = 1; director.px = director.py = 0; }
+  padToast(director.on ? '🎥 Camera director: right stick pans, D-pad ▲▼ zooms, right-stick click resets. Left-stick click to finish.' : 'Camera director off', director.on ? 4000 : 1500);
+}
+function directorReset() { director.zoom = 1; director.px = director.py = 0; padToast('🎥 View reset'); }
+/* B01 precision: LB cuts the max speed to a third, but never below the speed the ball needs to keep rolling */
+function padMax() {
+  const m = +$('#maxSpeed').value;
+  return ctl.precision ? Math.min(m, Math.max(Math.round(m / 3), boost.on ? boost.min : 0)) : m;
+}
+function padToast(text, ms = 2200) { ctl.toast = text; ctl.toastUntil = performance.now() + ms; padStatus(); }
+/* B03 rumble: short effects, never stacked (a bump may cut in) */
+const PAD_FX = {
+  bump: [0.9, 0.4, 180], edge: [0.15, 0.6, 140], coin: [0, 0.7, 70], lap: [0.5, 0.5, 220], best: [1, 1, 420], offtrack: [0.6, 0.2, 300],
+  battery: [0.8, 0.2, 180], turbo: [0.4, 0.9, 260], empty: [0, 0.3, 60], trick: [0.7, 0.7, 120], saved: [0.3, 0.3, 90], test: [0.8, 0.8, 300],
+};
+function padRumble(kind) {
+  const fx = PAD_FX[kind], gp = ctl.gp, now = performance.now();
+  if (!fx || !ctl.rumbleOn || !gp || !gp.vibrationActuator || typeof gp.vibrationActuator.playEffect !== 'function') return false;
+  if (now < ctl.rumbleUntil && !['bump', 'test', 'empty'].includes(kind)) return false;
+  const [strong, weak, ms] = fx, play = () => gp.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {});
+  play(); if (kind === 'battery') setTimeout(play, ms + 120);
+  ctl.rumbleUntil = now + ms * (kind === 'battery' ? 2.5 : 1);
+  return true;
+}
+function padStatus() {
+  const box = $('#padStatus'); if (!box) return;
+  const now = performance.now(), m = ctl.macro, slot = s => m.slots[s].length > 1 ? `${(m.slots[s][m.slots[s].length - 1].t / 1000).toFixed(1)} s` : 'empty';
+  const bits = [];
+  if (ctl.toast && now < ctl.toastUntil) bits.push(ctl.toast);
+  else {
+    if (m.rec) bits.push(`● Recording into ${m.rec === 'L' ? '◀' : '▶'}: drive, then View + ${m.rec === 'L' ? '◀' : '▶'} again to save`);
+    else if (m.playing) bits.push(`▶ Playing macro ${m.playing === 'L' ? '◀' : '▶'} (move a stick to stop)`);
+    if (director.on) bits.push(`🎥 Camera director ×${director.zoom.toFixed(1)}`);
+    if (ctl.precision) bits.push('Precision (LB): max ' + padMax());
+    if (!m.rec && !m.playing) bits.push(`Macros: ◀ ${slot('L')} · ▶ ${slot('R')}`);
+  }
+  box.textContent = bits.join(' · ');
+}
+function padUI() {
+  const on = !!ctl.id;
+  $('#padName').textContent = on ? `🎮 ${ctl.id.replace(/\s*\(.*?Vendor.*?\)\s*/i, ' ').trim()}` : '🎮 No controller. Pair an Xbox controller over Bluetooth, then press any button on it.';
+  $('#padRow').hidden = !on; $('#padMode').value = ctl.mode; padStatus();
+}
+function padSetMode(mode) {
+  if (!PAD_MODES.includes(mode)) return;
+  if (ctl.mode === 'tank' && mode !== 'tank') padTankOff();
+  if (mode === 'tank' && director.on) directorToggle();
+  ctl.mode = mode; store.set('pad.mode', mode); $('#padMode').value = mode;
+  ctl.racing.heading = null; ctl.racing.brakeAt = 0;
+  padToast({ arcade: 'Arcade: the left stick points the way to go', racing: 'Racing: RT go, LT brake (hold when stopped to reverse), left stick steers', tank: 'Tank: left stick = left motor, right stick = right motor' }[mode], 3500);
+}
+$('#padMode').onchange = e => padSetMode(e.target.value);
+$('#padRumble').checked = ctl.rumbleOn;
+$('#padRumble').onchange = e => { ctl.rumbleOn = e.target.checked; store.set('pad.rumble', ctl.rumbleOn); if (ctl.rumbleOn && !padRumble('test')) padToast('This controller or browser doesn\'t offer rumble'); };
+$('#padTricks').checked = ctl.trick.on;
+$('#padTricks').onchange = e => { ctl.trick.on = e.target.checked; store.set('pad.tricks', ctl.trick.on); ctl.trick.score = 0; ctl.trick.combo = 0; padTrickUI(); };
+$('#btnPadHelp').onclick = () => padHelp();
+function padHelp(show) { const h = $('#padHelp'); h.hidden = show === undefined ? !h.hidden : !show; }
+$('#padHelpClose').onclick = () => padHelp(false);
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#padHelp').hidden) padHelp(false); });
+window.addEventListener('gamepaddisconnected', () => { if (ctl.id) padLost(); });
+function padLost() {
+  log('INFO', 'controller disconnected: stopping'); ctl.id = null; ctl.gp = null; ctl.prev = [];
+  if (ctl.macro.rec) padMacroRecord(ctl.macro.rec);
+  if (ctl.tank.active) padTankOff();
+  if (state.padCmd || state.pad.x || state.pad.y) stopDrive();
+  state.pad.x = state.pad.y = 0; state.padCmd = null; padUI();
+}
+
+/* B02 buttons */
+function padConfirm() {
+  const pane = document.querySelector('.tabpane:not([hidden])'), sel = pane && PAD_CONFIRM[pane.dataset.pane], b = sel && $(sel);
+  if (pane && pane.dataset.pane === 'camgames' && cg.running && !(cg.game === 'curl' && cg.curl.phase === 'over')) {
+    padToast(cg.game === 'curl' ? 'Wait for your turn: then the right stick aims and A throws' : 'The game is running: B stops the ball, the Stop button ends the game'); return;
+  }
+  if (b && !b.disabled) { b.click(); padToast(`A: ${b.textContent.trim()}`); }
+}
+function padNextColour() {
+  if (typeof cam !== 'undefined' && cam.on && cam.tracking && cam.lockLed) { padToast('The camera is using the ball\'s light to track it, so X can\'t change the colour now'); return; }
+  const T = driveTarget(), cur = robotColour(T).toLowerCase(), i = PAD_COLOURS.indexOf(cur);   // the robot being driven; skips colours another robot has
+  for (let k = 1; k <= PAD_COLOURS.length; k++) { const next = PAD_COLOURS[(i + k) % PAD_COLOURS.length]; if (!colourClash(T, next)) { setRobotColour(T, next); padToast('Light colour ' + next); return; } }
+}
+function padSpeedStep(d) {
+  const s = $('#maxSpeed'); s.value = clamp(+s.value + d, +s.min, +s.max); $('#maxSpeedV').textContent = s.value; padToast('Max speed ' + s.value);
+}
+
+/* B07 turbo meter */
+function padTurbo() {
+  if (ctl.mode === 'tank') { padToast('Turbo works in Arcade and Racing'); return; }
+  const t = ctl.turbo;
+  if (t.level < TURBO_COST) { padRumble('empty'); padToast('Turbo recharging…'); return; }
+  t.level -= TURBO_COST; t.until = performance.now() + TURBO_MS; t.heading = null; padRumble('turbo');
+}
+function padTurboUI() { const el = $('#padTurbo'); if (el) { el.style.width = Math.round(ctl.turbo.level * 100) + '%'; el.style.background = ctl.turbo.level >= TURBO_COST ? 'var(--accent)' : 'var(--warn)'; } }
+
+/* B08 macro pad: two slots on the D-pad (◀ ▶). Hold View and press ◀/▶ to record; press again to save. */
+function padMacroRecord(slot) {
+  const m = ctl.macro;
+  if (m.rec === slot || m.rec) {
+    const s = m.rec; m.rec = null; padMacroCapture(0, state.lastHeading);
+    const first = m.events.findIndex(e => e.s > 0);
+    if (first < 0) { padToast('Nothing recorded (the ball didn\'t move)'); padStatus(); if (s === slot) return; }
+    else {
+      const t0 = m.events[first].t; m.slots[s] = m.events.slice(first).map(e => ({ ...e, t: e.t - t0 }));
+      store.set('pad.macros', m.slots); padRumble('saved'); padToast(`Saved to ${s === 'L' ? '◀' : '▶'}: ${(m.slots[s][m.slots[s].length - 1].t / 1000).toFixed(1)} s. Tap ${s === 'L' ? '◀' : '▶'} to play it.`, 3500);
+      if (s === slot) return;
+    }
+  }
+  if (state.mode === 'replay') stopAuto('stopped');
+  m.rec = slot; m.t0 = performance.now(); m.events = []; padStatus();
+}
+function padMacroCapture(speed, heading) { const m = ctl.macro; if (m.rec) m.events.push({ t: Math.round(performance.now() - m.t0), s: speed, h: heading }); }
+async function padMacroPlay(slot) {
+  const m = ctl.macro, ev = m.slots[slot];
+  if (m.rec) return;
+  if (state.mode === 'replay' && m.playing) { const was = m.playing; stopAuto('stopped'); if (was === slot) return; }
+  if (!sphero.connected) return;
+  if (!driveTarget().primary) { padToast('Macros play on robot A for now'); return; }
+  if (!ev || ev.length < 2) { padToast(`Nothing on ${slot === 'L' ? '◀' : '▶'} yet. Hold View and press ${slot === 'L' ? '◀' : '▶'} to record.`, 3000); return; }
+  const ac = new AbortController(); takeControl('replay', ac); m.playing = slot; padStatus();
+  try {
+    const start = performance.now();
+    for (const e of ev) { const wait = e.t - (performance.now() - start); if (wait > 0) await abortableDelay(wait, ac.signal); autoDrive(e.s, e.h, true); }
+  } catch {} finally { if (sphero.connected) autoDrive(0, state.lastHeading, true); releaseControl('replay'); m.playing = null; padStatus(); }
+}
+
+/* B06 tank mode: raw motor power from each stick, with its own fence / keep-in-view guard */
+function padTankGuard() {
+  if (!fencesActive()) return false;
+  const p = posRaw(), s = state.lastSample; if (!p || !('velX' in s)) return false;
+  const q = { x: p.x + s.velX * 0.4, y: p.y + s.velY * 0.4 }, pq = fencePenalty(q), pp = fencePenalty(p);
+  const blocked = pq > 0 && pq >= pp - 0.5;
+  if (blocked && performance.now() - ctl.tank.guardAt > 1500) { ctl.tank.guardAt = performance.now(); padRumble('edge'); log('INFO', 'tank: stopped the motors at a fence / the edge of the camera picture'); }
+  return blocked;
+}
+function padTank(l, r, now) {
+  const t = ctl.tank, T = t.active ? t.robot : driveTarget();
+  if (!T.sphero.connected || (T.primary && state.aiming)) return;
+  const max = padMax(); let L = Math.round(l * max), R = Math.round(r * max);
+  if (!t.active) {
+    if (!L && !R) return;
+    if (T.primary && state.mode && state.mode !== 'game') stopAuto('stopped: you took manual control');
+    if (T.primary && state.mode) return;
+    t.active = true; t.robot = T; t.l = t.r = 0; log('INFO', 'tank mode: driving the two motors directly');
+  }
+  if ((L || R) && T.primary && padTankGuard()) L = R = 0;   // fences and the camera's edge belong to robot A
+  if (t.busy || ((L === t.l && R === t.r) && now - t.sentAt < 900)) return;
+  t.busy = true; t.l = L; t.r = R; t.sentAt = now;
+  T.sphero.rawMotors(L, R).catch(e => log('ERR', e.message)).finally(() => { t.busy = false; });
+}
+function padTankOff() {
+  const t = ctl.tank; if (!t.active) return;
+  const T = t.robot || robots[0]; t.active = false; t.l = t.r = 0; t.robot = null;
+  if (T.sphero.connected) T.sphero.rawMotors(0, 0).then(() => T.sphero.drive(0, T.st.lastHeading)).catch(() => {});
+}
+
+/* B09 drift tricks: a quick LT tap while driving and turning throws the ball into a full spin */
+function padTrickUI() {
+  const t = ctl.trick, el = $('#padTrickScore');
+  if (el) el.textContent = t.on ? `★ ${t.score}${t.combo > 1 ? ` (×${t.combo})` : ''} · best ${t.best}` : '';
+}
+function padStartSpin(dir, speed, now) {
+  const t = ctl.trick, lo = boost.on ? boost.min : 40;
+  t.spin = { start: now, dur: 750, h0: drvSt().lastHeading, dir: dir || 1, speed: Math.round(clamp(speed, lo + 15, 200)) };
+  padRumble('trick');
+}
+function padSpinCmd(now) {
+  const s = ctl.trick.spin; if (!s) return null;
+  const k = (now - s.start) / s.dur;
+  if (k >= 1) {
+    ctl.trick.spin = null;
+    const t = ctl.trick;
+    if (t.on) {
+      t.combo = now - t.lastAt < 2500 ? t.combo + 1 : 1; t.lastAt = now; t.score += t.combo;
+      if (t.score > t.best) { t.best = t.score; store.set('pad.trickBest', t.best); }
+      beep(880 + 110 * Math.min(t.combo, 6), 90); padTrickUI(); padToast(t.combo > 1 ? `Spin! Combo ×${t.combo}` : 'Spin!');
+    }
+    return null;
+  }
+  return { speed: s.speed, heading: Math.round((s.h0 + s.dir * 360 * k + 720) % 360) };
+}
+
+/* B11 curling with the controller: on your turn the right stick aims, hold A to charge (the rumble builds), release to throw */
+function padCurlTurn() {
+  if (!cg.running || cg.game !== 'curl' || cg.curl.phase !== 'aim') return false;
+  return curlNames()[cg.curl.turn] !== 'Claude';
+}
+function padCurlDefaultAim() {
+  const k = cg.curl, b = cgBall() || k.start; if (!b || !k.target) return 0;
+  const bu = rawToUser(b), tu = rawToUser(k.target); return (Math.atan2(tu.x - bu.x, tu.y - bu.y) / D2R + 360) % 360;
+}
+function padRumbleLevel(f) {
+  const gp = ctl.gp; if (!ctl.rumbleOn || !gp || !gp.vibrationActuator || typeof gp.vibrationActuator.playEffect !== 'function') return;
+  gp.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: 130, strongMagnitude: 0.1 + 0.9 * f, weakMagnitude: 0.2 + 0.6 * f }).catch(() => {});
+  ctl.rumbleUntil = performance.now() + 130;
+}
+
+/* the poll: called every animation frame */
+function pollGamepad() {
+  const now = performance.now(), dt = Math.min(0.1, (now - (ctl.polledAt || now)) / 1000);
+  ctl.polledAt = now;
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const p = [...pads].find(g => g && g.connected !== false && g.mapping !== 'xr-standard');
+  state.padCmd = null;
+  ctl.turbo.level = Math.min(1, ctl.turbo.level + TURBO_REFILL * dt); padTurboUI();
+  if (!p) { if (ctl.id) padLost(); state.pad.x = state.pad.y = 0; return; }
+  if (ctl.id !== p.id) { ctl.id = p.id; ctl.prev = p.buttons.map(b => b.pressed); log('INFO', `controller connected: ${p.id}`); padUI(); }
+  ctl.gp = p;
+  const pressed = i => !!(p.buttons[i] && p.buttons[i].pressed), value = i => (p.buttons[i] && p.buttons[i].value) || 0;
+  const down = i => pressed(i) && !ctl.prev[i], up = i => !pressed(i) && ctl.prev[i];
+  const lx = padDz(p.axes[0] || 0), ly = padDz(p.axes[1] || 0), rx = padDz(p.axes[2] || 0), ry = padDz(p.axes[3] || 0);
+  const rt = value(BTN.RT) > 0.05 ? value(BTN.RT) : 0, lt = value(BTN.LT) > 0.05 ? value(BTN.LT) : 0;
+
+  // ---- curling turn (B11): right stick aims, A charges and throws ----
+  const curling = padCurlTurn();
+  if (!curling) cg.curl.padAim = null;
+  else {
+    const k = cg.curl, key = `${k.end}:${k.stones.length}:${k.turn}`;
+    if (!k.padAim || k.padAim.key !== key) k.padAim = { key, heading: padCurlDefaultAim(), power: null, chargeAt: 0, buzzAt: 0 };
+    const a = k.padAim;
+    if (!director.on && rx) a.heading = (a.heading + rx * (pressed(BTN.LB) ? 12 : 45) * dt + 360) % 360;
+    if (down(BTN.A)) { a.chargeAt = now; a.power = 50; }
+    if (a.chargeAt && pressed(BTN.A)) {
+      let f = ((now - a.chargeAt) / 1600) % 2; if (f > 1) f = 2 - f;            // power sweeps up and back down: let go at the right moment
+      a.power = Math.round(50 + f * 180);
+      if (now - a.buzzAt > 120) { a.buzzAt = now; padRumbleLevel(f); }
+    }
+    if (a.chargeAt && up(BTN.A)) { const pw = a.power || 50, hd = a.heading; a.chargeAt = 0; a.power = null; curlThrow(k.turn, hd, pw); }
+    if (down(BTN.B)) { a.chargeAt = 0; a.power = null; }
+  }
+
+  // ---- buttons (B02) ----
+  if (down(BTN.B)) { ctl.trick.spin = null; ctl.turbo.until = 0; padTankOff(); stopDrive(); }
+  if (pressed(BTN.B)) { state.pad.x = state.pad.y = 0; ctl.prev = p.buttons.map(b => b.pressed); return; }   // held B keeps it stopped
+  const wasPrecise = ctl.precision; ctl.precision = pressed(BTN.LB); if (wasPrecise !== ctl.precision) padStatus();
+  if (down(BTN.VIEW)) { ctl.viewDownAt = now; ctl.viewUsed = false; }
+  if (pressed(BTN.VIEW) && (down(BTN.LEFT) || down(BTN.RIGHT))) { ctl.viewUsed = true; padMacroRecord(down(BTN.LEFT) ? 'L' : 'R'); }
+  else if (!pressed(BTN.VIEW)) { if (down(BTN.LEFT)) padMacroPlay('L'); if (down(BTN.RIGHT)) padMacroPlay('R'); }
+  if (up(BTN.VIEW) && !ctl.viewUsed) padSetMode(PAD_MODES[(PAD_MODES.indexOf(ctl.mode) + 1) % PAD_MODES.length]);
+  if (down(BTN.MENU)) padHelp();
+  if (down(BTN.L3)) directorToggle();                                          // B10 camera director
+  if (down(BTN.UP)) director.on ? (director.zoom = Math.min(5, director.zoom * 1.25), padToast(`🎥 Zoom ×${director.zoom.toFixed(1)}`)) : padSpeedStep(10);
+  if (down(BTN.DOWN)) director.on ? (director.zoom = Math.max(1, director.zoom / 1.25), padToast(`🎥 Zoom ×${director.zoom.toFixed(1)}`)) : padSpeedStep(-10);
+  if (director.on) { const k = 700 / director.zoom * dt; director.px += rx * k; director.py += ry * k; }
+  if (down(BTN.A) && !curling) padConfirm();
+  if (down(BTN.X)) padNextColour();
+  if (down(BTN.RB)) padTurbo();
+  if (down(BTN.R3)) { if (director.on) directorReset(); else { $('#btnSetForward').click(); ctl.racing.heading = 0; ctl.aimHeading = null; padToast('This way is now forward'); } }
+  // LT tap = drift spin (B09): pressed and released within 250 ms while moving and turning
+  const ltOn = value(BTN.LT) > 0.5, ltWas = !!ctl.prev.ltOn;
+  if (ltOn && !ltWas) { ctl.trick.ltAt = now; ctl.trick.ltSpeed = drvSt().lastSent.speed; ctl.trick.ltTurn = ctl.mode === 'racing' ? lx : (Math.hypot(lx, ly) > 0.5 ? (lx || 1) : 0); }
+  if (!ltOn && ltWas && now - ctl.trick.ltAt < 250 && ctl.mode !== 'tank' && ctl.trick.ltSpeed > 30 && Math.abs(ctl.trick.ltTurn) > 0.35 && !ctl.trick.spin)
+    padStartSpin(Math.sign(ctl.trick.ltTurn), ctl.trick.ltSpeed, now);
+  ctl.prev = p.buttons.map(b => b.pressed); ctl.prev.ltOn = ltOn;
+
+  // ---- movement ----
+  if (ctl.mode === 'tank') { state.pad.x = state.pad.y = 0; padTank(-ly, -ry, now); padStatus(); return; }
+  if (ctl.tank.active) padTankOff();
+  const spin = padSpinCmd(now);
+  if (spin) { state.pad.x = state.pad.y = 0; state.padCmd = { ...spin, manual: true, at: now }; return; }
+  const turbo = now < ctl.turbo.until, tSpeed = Math.max(+$('#maxSpeed').value, 230);
+
+  if (ctl.mode === 'racing') {                                 // B04
+    state.pad.x = state.pad.y = 0;
+    const r = ctl.racing; if (r.heading === null) r.heading = drvSt().lastHeading;
+    const idle = rt < 0.05 && lt < 0.3, steer = lx + (idle && !director.on && !curling ? rx : 0);
+    r.heading = (r.heading + steer * PAD_TURN_RATE * dt + 360) % 360;
+    const max = padMax(), lo = boost.on ? Math.min(boost.min, max) : 0;
+    let speed = 0, heading = r.heading;
+    if (turbo) speed = tSpeed;
+    else if (rt >= 0.05 && lt < 0.3) { speed = lo + rt * (max - lo); r.brakeAt = 0; r.reversing = false; }
+    else if (lt >= 0.3) {                                       // brake; keep holding when stopped to reverse
+      if (!r.brakeAt) r.brakeAt = now;
+      if (!r.reversing && drvSt().lastSent.speed === 0 && now - r.brakeAt > 450) r.reversing = true;
+      if (r.reversing) { speed = lo + lt * Math.max(0, max * 0.6 - lo); heading = (r.heading + 180) % 360; }
+    } else { r.brakeAt = 0; r.reversing = false; }
+    if (!speed && !steer && lt < 0.3 && !turbo) return;
+    state.padCmd = { speed: Math.round(speed), heading: Math.round(heading), manual: !!(speed || Math.abs(steer) > 0.3), at: now };
+    return;
+  }
+
+  // arcade
+  const mag = Math.hypot(lx, ly);
+  if (turbo) {
+    const t = ctl.turbo;
+    if (mag > 0.3) t.heading = Math.round((Math.atan2(lx, -ly) * 180 / Math.PI + 360) % 360);
+    else if (t.heading === null) t.heading = drvSt().lastHeading;
+    state.pad.x = state.pad.y = 0; state.padCmd = { speed: tSpeed, heading: t.heading, manual: true, at: now }; return;
+  }
+  if (mag === 0 && Math.abs(rx) > 0 && !director.on && !curling) {   // B05 right-stick aim: turn on the spot
+    if (ctl.aimHeading === null || now > ctl.aimingUntil + 400) ctl.aimHeading = drvSt().lastHeading;
+    if (now > ctl.aimingUntil && driveTarget().sphero.connected) driveTarget().sphero.setBackLED(255);
+    ctl.aimHeading = (ctl.aimHeading + rx * PAD_TURN_RATE * dt + 360) % 360; ctl.aimingUntil = now + 900;
+    state.pad.x = state.pad.y = 0; state.padCmd = { speed: 0, heading: Math.round(ctl.aimHeading), manual: Math.abs(rx) > 0.3, at: now }; return;
+  }
+  if (ctl.aimingUntil && now > ctl.aimingUntil) { ctl.aimingUntil = 0; ctl.aimHeading = null; const T = driveTarget(); if (T.primary) { if (sphero.connected) applyBackLED(); } else if (T.sphero.connected) T.sphero.setBackLED(0); }
+  state.pad.x = mag ? p.axes[0] : 0; state.pad.y = mag ? p.axes[1] : 0;
+  padStatus();
+}
+padUI(); padTrickUI();
 function keyVector() {
   const k = state.keys; const x = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0), y = (k.has('d') ? 1 : 0) - (k.has('u') ? 1 : 0);
   const m = Math.hypot(x, y); return m ? { x: x / m, y: y / m } : { x: 0, y: 0 };
@@ -1461,35 +2128,47 @@ function currentVector() {
   return keyVector();
 }
 function driveTick() {
-  if (!sphero.connected || state.aiming) return;
+  const T = driveTarget(), TS = T.st;                       // B47: the robot the manual controls drive
+  if (!T.sphero.connected || ctl.tank.active) return;
+  const now = performance.now();
+  if (now - ctl.polledAt > 250) { state.pad.x = state.pad.y = 0; state.padCmd = null; }   // page hidden: never keep driving on a stale stick
+  const cmd = !state.joy.active && state.padCmd && now - state.padCmd.at < 250 ? state.padCmd : null;   // racing / turbo / spin / aim from the controller
   const v = currentVector(), mag = Math.min(1, Math.hypot(v.x, v.y));
-  if (state.mode) {
+  if (TS.aiming) {                                          // robot A's st is state
+    if (mag < 0.3 && !(cmd && cmd.manual)) return;          // still lining it up with the Aim slider
+    endAiming(T);                                           // steering it ends the aiming (no need to press Set as forward first)
+  }
+  if (state.mode && T.primary) {                            // automatic modes run on robot A
     // Any deliberate manual input takes control back from automatic modes (except the game, which uses the ball itself).
-    if (state.mode !== 'game' && mag > 0.3) { log('INFO', `${MODE_NAMES[state.mode]} stopped: manual input`); stopAuto('stopped: you took manual control'); }
+    if (state.mode !== 'game' && (mag > 0.3 || (cmd && cmd.manual))) { log('INFO', `${MODE_NAMES[state.mode]} stopped: manual input`); stopAuto('stopped: you took manual control'); }
     else return;
   }
-  let speed = 0, heading = state.lastHeading;
-  if (mag > 0.08) {
+  let speed = 0, heading = TS.lastHeading;
+  if (cmd) { speed = cmd.speed; heading = cmd.heading; }
+  else if (mag > 0.08) {
     heading = Math.round((Math.atan2(v.x, -v.y) * 180 / Math.PI + 360) % 360);
-    const max = +$('#maxSpeed').value, lo = boost.on ? Math.min(boost.min, max) : 0;
+    const max = padMax(), lo = boost.on ? Math.min(boost.min, max) : 0;   // padMax: LB precision mode cuts the max speed
     speed = Math.round(lo + mag * (max - lo));
   }
   $('#driveReadout').textContent = `${speed} / ${heading}°`;
-  const ls = state.lastSent;
-  const changed = speed !== ls.speed || (speed > 0 && Math.abs(((heading - ls.heading + 540) % 360) - 180) >= 2);
-  if (!changed || sphero.writesInFlight > 1) return;
-  sendDrive(speed, heading);
-  macroCapture(speed, heading);
-  if (speed === 0 && ls.speed > 0) setTimeout(() => { if (state.lastSent.speed === 0 && !state.mode) sphero.drive(0, state.lastHeading); }, 150);
-  state.lastSent = { speed, heading }; state.lastHeading = heading; state.lastDriveAt = performance.now();
+  const ls = TS.lastSent;
+  const changed = speed !== ls.speed || ((speed > 0 || cmd) && Math.abs(((heading - ls.heading + 540) % 360) - 180) >= 2);   // the controller can also turn the ball on the spot
+  if (!changed || T.sphero.writesInFlight > 1) return;
+  robotSend(T, speed, heading);
+  if (T.primary) { macroCapture(speed, heading); padMacroCapture(speed, heading); }   // macros replay on robot A
+  if (speed === 0 && ls.speed > 0) setTimeout(() => { if (TS.lastSent.speed === 0 && !(T.primary && state.mode) && T.sphero.connected) T.sphero.drive(0, TS.lastHeading); }, 150);
+  TS.lastSent = { speed, heading }; TS.lastHeading = heading; if (T.primary) state.lastDriveAt = performance.now();
 }
 setInterval(driveTick, 60);
 async function stopDrive() {
   state.joy.active = false; state.joy.x = state.joy.y = 0; state.keys.clear();
+  ctl.turbo.until = 0; ctl.trick.spin = null; state.padCmd = null;
   if (state.mode) stopAuto('stopped');
+  if (ctl.tank.active) padTankOff();
+  stopExtraRobots();                                        // B47: STOP stops every robot
   if (!sphero.connected) return;
   sphero.drive(0, state.lastHeading); state.lastSent = { speed: 0, heading: state.lastHeading }; state.lastReq = { speed: 0, heading: state.lastHeading };
-  macroCapture(0, state.lastHeading);
+  macroCapture(0, state.lastHeading); padMacroCapture(0, state.lastHeading);
 }
 
 /* ---------- phone / tablet tilt steering ---------- */
@@ -1542,14 +2221,19 @@ function drawJoystick() {
 /* ---------- aim, LEDs, stabilisation ---------- */
 let aimTimer = null;
 $('#aim').oninput = e => {
-  const hd = +e.target.value; $('#aimV').textContent = hd + '°';
-  if (!sphero.connected) return;
-  if (!state.aiming) { state.aiming = true; sphero.setBackLED(255); }
-  if (sphero.writesInFlight <= 1) sphero.drive(0, hd);
-  clearTimeout(aimTimer); aimTimer = setTimeout(() => sphero.drive(0, +$('#aim').value), 120);
-  state.lastHeading = hd;
+  const hd = +e.target.value, r = viewR(), sp = r.sphero, st = r.st; $('#aimV').textContent = hd + '°';   // B47: the robot picked with "Show details"
+  if (!sp.connected) return;
+  if (!st.aiming) { st.aiming = true; sp.setBackLED(255); }
+  if (sp.writesInFlight <= 1) sp.drive(0, hd);
+  clearTimeout(aimTimer); aimTimer = setTimeout(() => sp.drive(0, +$('#aim').value), 120);
+  st.lastHeading = hd;
 };
 $('#btnSetForward').onclick = async () => {
+  const r = viewR();
+  if (!r.primary) {
+    await robotSetForward(r); r.st.aiming = false; $('#aim').value = 0; $('#aimV').textContent = '0°';
+    if (r.sphero.connected) r.sphero.setBackLED(r.st.backLed || 0); return;
+  }
   try {
     await resetHeadingKeepMap();
     $('#aim').value = 0; $('#aimV').textContent = '0°';
@@ -1574,7 +2258,7 @@ function ledDesired(now) {
     const k = 0.15 + 0.85 * (Math.sin(now / 280) + 1) / 2; return [255 * k, 110 * k, 0].map(Math.round);
   }
   const s = state.lastSample, fresh = s.t && Date.now() - s.t < 600;
-  switch ($('#ledMode').value) {
+  switch (state.led.mode) {
     case 'speed': {
       const f = fresh && 'velX' in s ? clamp(Math.hypot(s.velX, s.velY) / 120, 0, 1) : clamp(state.lastSent.speed / 200, 0, 1);
       return hsl(220 * (1 - f));
@@ -1586,7 +2270,7 @@ function ledDesired(now) {
       return hsl((Math.atan2(s.roll, s.pitch) / D2R + 360) % 360, 1, 0.08 + 0.42 * mag);
     }
     case 'party': return hsl((now / 8) % 360);
-    default: return hexToRgb($('#ledColor').value);
+    default: return hexToRgb(state.led.colour);
   }
 }
 function ledTick(force = false) {
@@ -1597,27 +2281,64 @@ function ledTick(force = false) {
   sphero.setMainLED(...rgb); led.last = key; led.lastSendAt = now; orientDirty = true;
 }
 setInterval(ledTick, 100);
-function setManualColor(hexColor) { $('#ledColor').value = hexColor; $('#ledMode').value = 'manual'; ledTick(true); }
-$('#ledColor').oninput = () => { $('#ledMode').value = 'manual'; ledTick(); };
-$('#ledMode').onchange = () => ledTick(true);
-document.querySelectorAll('[data-color]').forEach(b => b.onclick = () => setManualColor(b.dataset.color));
-function applyBackLED() { const v = +$('#backLed').value; $('#backLedV').textContent = v; if (sphero.connected) sphero.setBackLED(v); }
-$('#backLed').oninput = applyBackLED;
-$('#stab').onchange = async e => { try { await sphero.setStabilization(e.target.checked); log('INFO', 'stabilisation ' + (e.target.checked ? 'on' : 'off')); } catch (err) { log('ERR', err.message); } };
+/* robot A's fixed colour (scripts, the Robots card, the controller). Refused if robot B already has that colour. */
+function setManualColor(hexColor) { return setRobotColour(robots[0], hexColor); }
+function applyBackLED() {
+  if (viewR().primary) { $('#backLed').value = state.backLed; $('#backLedV').textContent = state.backLed; }
+  if (sphero.connected) sphero.setBackLED(state.backLed);
+}
+/* ---- the Aim & lights panel acts on the robot picked with "Show details" (B47) ---- */
+let ledClashShown = 0;
+function ledClashNote(text) { $('#ledNote').textContent = text; ledClashShown = performance.now(); }
+$('#ledColor').oninput = e => {
+  const r = viewR(), clash = colourClash(r, e.target.value);
+  if (clash) { ledClashNote(`That's too close to ${robotMeta(clash).label}'s colour. Each robot needs its own colour, so pick a different one.`); return; }
+  setRobotColour(r, e.target.value);
+};
+$('#ledColor').onchange = e => { const r = viewR(); if (colourClash(r, e.target.value)) e.target.value = robotColour(r); };
+$('#ledMode').onchange = e => { if (!viewR().primary) return; state.led.mode = e.target.value; ledTick(true); };
+document.querySelectorAll('[data-color]').forEach(b => b.onclick = () => setRobotColour(viewR(), b.dataset.color));
+$('#backLed').oninput = e => {
+  const r = viewR(), v = +e.target.value; $('#backLedV').textContent = v;
+  if (r.primary) { state.backLed = v; applyBackLED(); } else { r.st.backLed = v; if (r.sphero.connected) r.sphero.setBackLED(v); }
+};
+$('#stab').onchange = async e => {
+  const r = viewR(), on = e.target.checked; r.st.stab = on;   // robot A's st is state
+  try { if (r.sphero.connected) await r.sphero.setStabilization(on); log('INFO', `${r.primary ? '' : robotMeta(r).label + ': '}stabilisation ${on ? 'on' : 'off'}`); } catch (err) { log('ERR', err.message); }
+};
+/* stop aiming a robot: its tail light goes back to its own setting */
+function endAiming(r) {
+  if (!r.st.aiming) return;
+  r.st.aiming = false; clearTimeout(aimTimer);
+  if (r.primary) applyBackLED(); else if (r.sphero.connected) r.sphero.setBackLED(r.st.backLed || 0);
+  if (viewR() === r) { $('#aim').value = 0; $('#aimV').textContent = '0°'; }
+}
+/* show the picked robot's settings in the Aim & lights panel */
+function syncAimLightsPanel() {
+  const r = viewR(), st = r.st;
+  $('#ledColor').value = robotColour(r);
+  $('#ledMode').value = r.primary ? state.led.mode : 'manual';
+  $('#ledMode').disabled = !r.primary; $('#ledCollision').disabled = $('#ledBattery').disabled = !r.primary;
+  $('#backLed').value = r.primary ? state.backLed : (st.backLed || 0); $('#backLedV').textContent = $('#backLed').value;
+  $('#stab').checked = r.primary ? state.stab : st.stab !== false;
+  $('#aim').value = 0; $('#aimV').textContent = '0°';
+  $('#ledNote').textContent = r.primary ? '' : 'LED modes and reactions are for robot A for now; this robot keeps a fixed colour.';
+}
 
 /* ---------- motor test ---------- */
 for (const id of ['mL', 'mR']) $('#' + id).oninput = e => $('#' + id + 'V').textContent = e.target.value;
 let motorTimer = null;
 async function runMotors(l, r) {
+  const sp = viewR().sphero;                                // B47: the robot picked with "Show details"
   clearTimeout(motorTimer);
   try {
-    await sphero.rawMotors(l, r); log('INFO', `raw motors L=${l} R=${r}`);
-    motorTimer = setTimeout(() => sphero.rawMotors(0, 0).catch(e => log('ERR', e.message)), 1000);
+    await sp.rawMotors(l, r); log('INFO', `raw motors L=${l} R=${r}`);
+    motorTimer = setTimeout(() => sp.rawMotors(0, 0).catch(e => log('ERR', e.message)), 1000);
   } catch (e) { log('ERR', e.message); }
 }
 $('#btnMotorRun').onclick = () => runMotors(+$('#mL').value, +$('#mR').value);
 $('#btnMotorSpin').onclick = () => runMotors(120, -120);
-$('#btnMotorOff').onclick = () => { clearTimeout(motorTimer); sphero.rawMotors(0, 0).catch(e => log('ERR', e.message)); };
+$('#btnMotorOff').onclick = () => { clearTimeout(motorTimer); viewR().sphero.rawMotors(0, 0).catch(e => log('ERR', e.message)); };
 
 /* ---------- collision ---------- */
 $('#colSens').oninput = e => $('#colSensV').textContent = e.target.value;
@@ -2262,8 +2983,8 @@ async function startGame() {
     const ac = new AbortController(); takeControl('game', ac);
     ac.signal.addEventListener('abort', () => endGame('stopped'));
     autoDrive(0, state.lastHeading, true);
-    game.prevStab = $('#stab').checked;
-    try { await sphero.setStabilization(false); $('#stab').checked = false; } catch (e) { log('ERR', e.message); }
+    game.prevStab = state.stab;
+    try { await sphero.setStabilization(false); state.stab = false; if (viewR().primary) $('#stab').checked = false; } catch (e) { log('ERR', e.message); }
     try { await ensureStreaming(['att'], 50); } catch (e) { log('ERR', e.message); }
   }
   Object.assign(game.m, { x: game.W / 2, y: game.H / 2, vx: 0, vy: 0 });
@@ -2282,7 +3003,7 @@ function endGame(reason) {
   $('#btnGame').textContent = 'Play again';
   if (game.usingBall) {
     releaseControl('game');
-    $('#stab').checked = game.prevStab;
+    state.stab = game.prevStab; if (viewR().primary) $('#stab').checked = game.prevStab;
     if (sphero.connected) sphero.setStabilization(game.prevStab).catch(() => {});
   }
   if (finished) { beep(660, 120); setTimeout(() => beep(990, 200), 130); }
@@ -2471,9 +3192,9 @@ async function runScript(codeOverride, who) {
       for (let i = 1; i <= steps; i++) { autoDrive(0, h0 + degrees * i / steps, true); await delay(ms / steps); }
     },
     delay, wait: s => delay(s * 1000),
-    setColor: async (a, b, c) => { check(); setManualColor(rgbToHex(parseColor(a, b, c))); },
-    setTailLight: async v => { check(); $('#backLed').value = clamp(Math.round(v), 0, 255); applyBackLED(); },
-    setStabilization: async on => { needBot(); $('#stab').checked = !!on; await sphero.setStabilization(!!on); },
+    setColor: async (a, b, c) => { check(); if (!setManualColor(rgbToHex(parseColor(a, b, c)))) throw new Error('that colour is too close to the other robot\'s'); },
+    setTailLight: async v => { check(); state.backLed = clamp(Math.round(v), 0, 255); applyBackLED(); },
+    setStabilization: async on => { needBot(); state.stab = !!on; if (viewR().primary) $('#stab').checked = !!on; await sphero.setStabilization(!!on); },
     resetHeading: async () => { needBot(); await resetHeadingKeepMap(); },
     driveTo: async (x, y, speed = 60) => {
       needBot(); await ensureStreaming(['loc'], 100); await waitForSensor('posX', 2500, signal);
@@ -2652,7 +3373,7 @@ $('#btnCamPick').onclick = () => { cam.picking = !cam.picking; $('#btnCamPick').
 $('#btnCamCalClear').onclick = () => { cam.H = cam.Hinv = cam.rms = cam.calPts = cam.calPairs = null; cam.trail = []; store.set('cam.cal', null); camStatus(); pathDirty = true; };
 function camViewToVideo(e) {
   const c = $('#camView'), r = c.getBoundingClientRect(), vw = cam.video.videoWidth || 16, vh = cam.video.videoHeight || 9;
-  const sc = Math.min(r.width / vw, r.height / vh), ox = (r.width - vw * sc) / 2, oy = (r.height - vh * sc) / 2;
+  const fit = Math.min(r.width / vw, r.height / vh), { sc, ox, oy } = cam.view || { sc: fit, ox: (r.width - vw * fit) / 2, oy: (r.height - vh * fit) / 2 };
   return [(e.clientX - r.left - ox) / sc, (e.clientY - r.top - oy) / sc];
 }
 $('#camView').addEventListener('click', e => {
@@ -2755,7 +3476,8 @@ const maskCanvas = document.createElement('canvas');
 function camDraw() {
   const c = $('#camView'); if (!c.offsetParent) return;
   const { g, w, h } = sizeCanvas(c), v = cam.video, vw = v.videoWidth || 16, vh = v.videoHeight || 9;
-  const sc = Math.min(w / vw, h / vh), ox = (w - vw * sc) / 2, oy = (h - vh * sc) / 2;
+  const fit = Math.min(w / vw, h / vh), { sc, ox, oy } = directorApply({ sc: fit, ox: (w - vw * fit) / 2, oy: (h - vh * fit) / 2 }, w, h, vw, vh);
+  cam.view = { sc, ox, oy };
   g.fillStyle = '#0b0d11'; g.fillRect(0, 0, w, h);
   g.drawImage(v, ox, oy, vw * sc, vh * sc);
   const P = (x, y) => [ox + x * sc, oy + y * sc];
@@ -2806,6 +3528,7 @@ function camDraw() {
     }
   }
   camDrawDriving(g, P);
+  directorBadge(g, w);
   if (camFresh()) {
     const [px, py] = P(cam.det.x, cam.det.y), rr = Math.max(9, cam.det.r * sc + 6);
     g.strokeStyle = '#f5b84b'; g.lineWidth = 2.5; g.beginPath(); g.arc(px, py, rr, 0, Math.PI * 2); g.stroke();
@@ -3043,7 +3766,7 @@ function fenceBlocks(heading, speed) {
   const blocked = pq > 0 && pq >= pp - 0.5;            // heading out (or not getting back in)
   if (blocked) { fenceHit.at = performance.now(); fenceHit.kind = viewGuardActive() && viewPenalty(q) > 0 ? 'view' : 'fence'; }
   if (blocked && performance.now() - fenceNoticeAt > 1500) {
-    fenceNoticeAt = performance.now(); ledFlash([255, 160, 0], 300);
+    fenceNoticeAt = performance.now(); ledFlash([255, 160, 0], 300); padRumble('edge');
     log('INFO', fenceHit.kind === 'view' ? 'camera: stopped the ball before it left the picture' : 'fence: stopped the ball before it crossed a fence');
   }
   return blocked;
@@ -3253,7 +3976,7 @@ function cgCoinsTick(now) {
   if (!b) return;
   for (const k of c.list.slice()) {
     if (Math.hypot(k.x - b.x, k.y - b.y) < (k.value > 1 ? 7 : 6)) {
-      c.score += k.value; c.list.splice(c.list.indexOf(k), 1);
+      c.score += k.value; c.list.splice(c.list.indexOf(k), 1); padRumble(k.value > 1 ? 'best' : 'coin');
       beep(k.value > 1 ? 1760 : 1320, 70); setTimeout(() => beep(k.value > 1 ? 2200 : 1760, 70), 60);
       if (sphero.connected) { sphero.setBackLED(255); setTimeout(() => sphero.connected && applyBackLED(), 200); }
       if (k.value === 1) { const q = cgRandomSpot(); if (q) c.list.push({ ...q, value: 1, born: now }); }
@@ -3283,7 +4006,7 @@ function cgRaceTick(now) {
   if (r.state === 'armed') { if (near(r.gates[0], 12)) { r.state = 'lap'; r.t0 = now; r.next = 1; r.rec = []; r.offCount = 0; r.who = state.mode === 'path' ? 'autopilot' : 'you'; beep(880, 120); } return; }
   if (r.state !== 'lap') return;
   r.rec.push({ t: now - r.t0, x: b.x, y: b.y });
-  const td = cgTrackDist(b), off = r.offTrack ? td > 9 : td > 12; if (off && !r.offTrack) r.offCount++; r.offTrack = off;
+  const td = cgTrackDist(b), off = r.offTrack ? td > 9 : td > 12; if (off && !r.offTrack) { r.offCount++; padRumble('offtrack'); } r.offTrack = off;
   if (r.next < r.gates.length) { if (near(r.gates[r.next], 14)) { r.next++; beep(1100, 50); } return; }
   if (near(r.gates[0], 12)) {
     const t = now - r.t0, who = state.mode === 'path' ? 'autopilot' : r.who;
@@ -3291,7 +4014,7 @@ function cgRaceTick(now) {
     const isBest = !r.best || t < r.best.t;
     if (isBest) { r.best = { t, who }; store.set('cg.bestLap', r.best); r.ghost = r.rec.filter((_, i) => i % 2 === 0); store.set('cg.ghost', r.ghost); }
     $('#cgInfo').textContent = `Lap ${(t / 1000).toFixed(2)} s by ${who}${isBest ? ' · new best!' : ''}${r.offCount ? ` · off track ${r.offCount}×` : ''}`;
-    beep(isBest ? 1320 : 990, 160);
+    beep(isBest ? 1320 : 990, 160); padRumble(isBest ? 'best' : 'lap');
     r.t0 = now; r.next = 1; r.rec = []; r.offCount = 0; r.who = state.mode === 'path' ? 'autopilot' : 'you';
   }
 }
@@ -3399,7 +4122,8 @@ function curlStartGame() {
 }
 function curlAnnounce() {
   const c = cg.curl, n = curlNames(), k = `(${c.stones.filter(s => s.who === c.turn).length + 1} of ${curlThrowsEach()})`;
-  c.msg = n[c.turn] === 'You' ? `Your throw ${k}: drag from the ball` : n[c.turn] === 'Claude' ? `Claude's throw ${k}: Claude is thinking…` : `${n[c.turn]}'s throw ${k}: drag from the ball`;
+  const pad = ctl.id ? ', or use the controller (right stick aims, hold A to charge, let go to throw)' : '';
+  c.msg = n[c.turn] === 'You' ? `Your throw ${k}: drag from the ball${pad}` : n[c.turn] === 'Claude' ? `Claude's throw ${k}: Claude is thinking…` : `${n[c.turn]}'s throw ${k}: drag from the ball${pad}`;
   $('#cgInfo').textContent = c.msg;
 }
 const curlDist = p => Math.hypot(p.x - cg.curl.target.x, p.y - cg.curl.target.y);
@@ -3505,6 +4229,22 @@ function curlDraw(g, P, pxPerCm, now) {
     g.fillStyle = '#111'; g.font = '700 10px system-ui'; g.textAlign = 'center'; g.fillText(String(s.n), q[0], q[1] + 3.5);
     g.font = '600 11px system-ui'; g.fillStyle = 'rgba(0,0,0,.6)'; const t = `${s.d.toFixed(1)} cm`, tw = g.measureText(t).width; g.fillRect(q[0] - tw / 2 - 3, q[1] - r - 17, tw + 6, 14); g.fillStyle = CURL_COL[s.who]; g.fillText(t, q[0], q[1] - r - 6);
   }
+  if (k.padAim && !k.aim) {                                         // B11: the controller's aim (and power while charging)
+    const b = cgBall(), a = k.padAim;
+    if (b && map.origin) {
+      const bu = rawToUser(b), L = a.power ? (a.power - 50) / 1.6 : 30;
+      const tip = userToRaw({ x: bu.x + Math.sin(a.heading * D2R) * L, y: bu.y + Math.cos(a.heading * D2R) * L }), qb = P(b), qt = P(tip);
+      if (qb && qt) {
+        const f = a.power ? (a.power - 50) / 180 : 0;
+        g.strokeStyle = a.power ? `hsl(${120 - f * 120},90%,55%)` : 'rgba(255,255,255,.85)'; g.lineWidth = a.power ? 4 : 2.5;
+        if (!a.power) g.setLineDash([7, 6]);
+        g.beginPath(); g.moveTo(...qb); g.lineTo(...qt); g.stroke(); g.setLineDash([]);
+        const ang = Math.atan2(qt[1] - qb[1], qt[0] - qb[0]); g.beginPath(); g.moveTo(...qt); g.lineTo(qt[0] - 14 * Math.cos(ang - .4), qt[1] - 14 * Math.sin(ang - .4)); g.lineTo(qt[0] - 14 * Math.cos(ang + .4), qt[1] - 14 * Math.sin(ang + .4)); g.closePath(); g.fillStyle = g.strokeStyle; g.fill();
+        g.font = '700 13px system-ui'; g.textAlign = 'left'; g.fillStyle = '#fff';
+        g.fillText(a.power ? `power ${a.power}` : '🎮 right stick aims · hold A to charge', qt[0] + 12, qt[1] - 8);
+      }
+    }
+  }
   if (k.aim && k.aim.to) {
     const b = cgBall(); const qb = b && P(b), qt = P(k.aim.to);
     if (qb && qt) {
@@ -3579,6 +4319,7 @@ function cgDraw(now) {
     }
   }
   if (cg.race.dragging && cg.view.sc) ({ sc, ox, oy } = cg.view);      // hold the view still while a track is being drawn
+  else ({ sc, ox, oy } = directorApply({ sc, ox, oy }, w, h, vw, vh));   // B10 camera director
   cg.view = { sc, ox, oy };
   g.fillStyle = '#0b0d11'; g.fillRect(0, 0, w, h); g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.drawImage(v, ox, oy, vw * sc, vh * sc); g.restore();
   const P = p => { const [u, vv, ww] = applyH(cam.H, p.x, p.y); return ww > 0 ? [ox + u * sc, oy + vv * sc] : null; };
@@ -3642,6 +4383,7 @@ function cgDraw(now) {
   if (!b) { g.textAlign = 'center'; g.fillStyle = '#f5b84b'; g.font = '13px system-ui'; g.fillText('The camera can\'t see the ball', w / 2, h - 12); }
   if (cg.follow.picking) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '13px system-ui'; g.fillText('Click the coloured card or toy on the floor', w / 2, 48); }
   if (cg.race.drawing && !cg.race.dragging) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '13px system-ui'; g.fillText('Drag a loop on the floor, ending where you started', w / 2, 48); }
+  directorBadge(g, w);
 }
 function cgTick(now) {
   if (!camReady()) { if (cg.running) cgStop(); cgDraw(now); return; }
@@ -3735,6 +4477,7 @@ function sightTick(now) {
     u0 = Math.max(0, u0); v0 = Math.max(0, v0); u1 = Math.min(vw, u1); v1 = Math.min(vh, v1);
     if (u1 > u0 && v1 > v0) { const zs = Math.min(w / (u1 - u0), h / (v1 - v0)); if (zs > sc) { sc = zs; ox = w / 2 - (u0 + u1) / 2 * sc; oy = h / 2 - (v0 + v1) / 2 * sc; } }
   }
+  ({ sc, ox, oy } = directorApply({ sc, ox, oy }, w, h, vw, vh));      // B10 camera director
   sight.view = { sc, ox, oy };
   g.fillStyle = '#07090c'; g.fillRect(0, 0, w, h);
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.drawImage(v, ox, oy, vw * sc, vh * sc);
@@ -3813,7 +4556,7 @@ function sightTick(now) {
     g.strokeStyle = '#3ecf8e'; g.lineWidth = 2; g.strokeRect(a[0] - 3, a[1] - 3, b[0] - a[0] + 6, b[1] - a[1] + 6);
     label(`${o.id} ${o.colour}${o.floor ? ` @ ${Math.round(o.floor.x)},${Math.round(o.floor.y)}` : ''}`, (a[0] + b[0]) / 2, a[1] - 7, '#3ecf8e');
   }
-  g.restore();
+  g.restore(); directorBadge(g, w);
   const me = robotMapPos();
   $('#sightInfo').textContent = !camReady() ? 'Calibrate the camera to see the floor grid.' :
     `grid ${gridStep} cm (map cm, +y = heading 0) · ball ${me ? `${round1(me.x)}, ${round1(me.y)}` : 'not seen'} · ${sight.objects.length} coloured object${sight.objects.length === 1 ? '' : 's'}` + (state.mode ? ` · ${MODE_NAMES[state.mode] || state.mode}` : '');
@@ -3891,6 +4634,8 @@ window.spheroAgent = {
       'calibrate() - measure the start-up boost for this surface · getBoost()',
       'camera() - webcam tracking status, camera position and drift · calibrateCamera(sizeCm) · driveToPixel(x, y) · autoAim() · fences() (camera must be turned on by the user)',
       'DRIVING BY SIGHT (camera on + calibrated): look(seconds=60, floorZoom=false) opens a full-window annotated camera view and returns the ball, coloured objects and fences in map cm; take a screenshot to see it. lookClose() · objects() · goTo(x, y, speed) in map cm · goToObject(id, stopShortCm=auto, speed) · route([[x,y],...], speed)',
+      'robots() - every connected robot: id (a, b), name, colour, battery, position, which one the manual controls drive. Other calls act on robot A for now',
+      'controller() - the Xbox controller: connected, mode (arcade/racing/tank), turbo %, macros, trick score, camera director, curling aim',
       'stop() - stop everything (always allowed)',
       'Needs the user to have connected the robot and ticked "Allow Claude to control".',
     ].join('\n');
@@ -3902,7 +4647,7 @@ window.spheroAgent = {
       batteryVolts: state.voltage, batteryPercent: state.voltage ? Math.round(clamp((state.voltage - 3.5) / 0.7, 0, 1) * 100) : null,
       mode: state.mode || 'manual', busy: agent.busy || script.running, heading: state.lastHeading, speed: state.lastSent.speed,
       streaming: state.streaming, collisionDetection: state.collisionOn, mapPosition: r && { x: round1(r.x), y: round1(r.y) },
-      bumps: map.hits.length, metresDriven: round1(map.driven / 100), headingOffsetDeg: Math.round(state.headingOffset), stabilisation: $('#stab').checked, ledMode: $('#ledMode').value,
+      bumps: map.hits.length, metresDriven: round1(map.driven / 100), headingOffsetDeg: Math.round(state.headingOffset), stabilisation: state.stab, ledMode: state.led.mode,
     };
   },
   async getSensors() { const s = { ...state.lastSample }; for (const k in s) if (typeof s[k] === 'number' && k !== 't') s[k] = Math.round(s[k] * 1000) / 1000; s.ageMs = s.t ? Date.now() - s.t : null; return s; },
@@ -3993,6 +4738,20 @@ window.spheroAgent = {
     needAgent(); const n = curlNames(); if (n[cg.curl.turn] !== 'Claude') throw new Error(`It's ${n[cg.curl.turn] === 'You' ? 'the user' : n[cg.curl.turn]}'s turn, not Claude's.`);
     agent.busy = true; renderAgent(); log('INFO', `Claude (curling): throw at ${Math.round(num(heading))}°, power ${Math.round(num(power, 100))}`);
     try { return await curlThrow(cg.curl.turn, num(heading), num(power, 100)); } finally { agent.busy = false; renderAgent(); }
+  },
+  async robots() {
+    return robots.map(r => { const m = robotMeta(r), s = r.st.lastSample; return { id: r.id, label: m.label, colour: m.colour, device: r.sphero.device ? r.sphero.device.name : null,
+      connected: r.sphero.connected, primary: r.primary, driving: driveTarget() === r, showingDetails: viewR() === r,
+      batteryPercent: r.st.voltage ? Math.round(clamp((r.st.voltage - 3.5) / 0.7, 0, 1) * 100) : null,
+      position: 'posX' in s ? { x: round1(s.posX), y: round1(s.posY) } : null }; });
+  },
+  async controller() {
+    const m = ctl.macro;
+    return { connected: !!ctl.id, name: ctl.id, mode: ctl.mode, precision: ctl.precision, turbo: Math.round(ctl.turbo.level * 100), tank: ctl.tank.active,
+      macros: { left: m.slots.L.length > 1 ? +(m.slots.L[m.slots.L.length - 1].t / 1000).toFixed(1) : null, right: m.slots.R.length > 1 ? +(m.slots.R[m.slots.R.length - 1].t / 1000).toFixed(1) : null, recording: m.rec, playing: m.playing },
+      tricks: { on: ctl.trick.on, score: ctl.trick.score, best: ctl.trick.best }, rumble: ctl.rumbleOn && !!(ctl.gp && ctl.gp.vibrationActuator),
+      director: { on: director.on, zoom: +director.zoom.toFixed(2), pan: [Math.round(director.px), Math.round(director.py)] },
+      curlingAim: cg.curl.padAim ? { heading: Math.round(cg.curl.padAim.heading), power: cg.curl.padAim.power } : null };
   },
   async stop() { stopDrive(); return 'stopped'; },
 };

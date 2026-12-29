@@ -13,7 +13,8 @@ A web app that drives and diagnoses a **Sphero Mini** over **Web Bluetooth** in 
 ## Ground rules
 
 - **One file, no dependencies, no build step.** The whole app is `index.html`: HTML, CSS and one `<script>`. Keep it that way, with no frameworks and no bundler. Check syntax after edits by extracting the script and running `node --check` on it.
-- **Safety first.** STOP, the Space bar and touching the drive pad must always stop everything, including scripts, games, the autopilot and Claude. Every speed > 0 goes through `sendDrive()`, which applies the boost and the fence and keep-in-view guard. Don't add another path to the motors.
+- **Safety first.** STOP, the Space bar, the controller's B button and touching the drive pad must always stop everything, including scripts, games, the autopilot and Claude. Every speed > 0 goes through `sendDrive()`, which applies the boost and the fence and keep-in-view guard. Don't add another path to the motors.
+  - The one exception is the controller's **Tank mode**, which sends raw motor power. It has its own guard (`padTankGuard`: predicts the position 0.4 s ahead from the measured velocity), `stopDrive()` turns it off, and `driveTick()` sends nothing while it's active.
 - **Claude control is opt-in.** Every `spheroAgent` call that moves the robot calls `needAgent()`, which requires the "Allow Claude to control" tick. It resets on reload, deliberately.
 - **The camera is optional.** Everything must still work with no camera. Camera features hide themselves or explain what's needed when the camera is off or uncalibrated.
 - **User-facing text:** plain British English, short sentences, say what to do next. Log lines go through `log('INFO' | 'WARN' | 'ERR', text)`.
@@ -51,6 +52,22 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
    - logging, connection, device info, power polling, link stats
    - sensor streaming (`onSensorPacket`: it tolerates stray wrong-size samples and only switches to raw fields after 25 in a row)
    - 3D orientation view, driving (pad, keys, gamepad), phone tilt, LEDs and reactions, motor test, collision, raw console
+   - **Xbox / standard gamepad** (`/* ---------- Xbox / standard gamepad`), built from backlog B01–B09:
+     - `pollGamepad()` runs every animation frame. It reads the first connected pad, edge-detects buttons (`ctl.prev`), and handles the buttons:
+       - B stops (and holding it keeps the ball stopped)
+       - LB precision (`padMax()`)
+       - A confirm (`PAD_CONFIRM`: the open Play tab's main button)
+       - X colour, D-pad ▲▼ speed, ◀▶ macros, View + ◀▶ record, View mode, Menu help
+       - RB turbo, R3 set forward, LT quick-tap spin
+     - **Arcade** sets `state.pad` (the vector path).
+     - **Racing**, turbo, spins and right-stick aim set `state.padCmd = { speed, heading, manual, at }`. `driveTick()` uses it instead of the vector and ignores it after 250 ms, so a hidden tab never keeps driving.
+     - **Tank** sends `sphero.rawMotors` (see the safety exception above).
+     - `padRumble(kind)` plays short `dual-rumble` effects. The hooks are collision, fences, coins, laps and best laps, off-track, and low battery.
+     - Macros are two slots (`ctl.macro.slots.L/R`, stored as `pad.macros`) captured in `driveTick` and `stopDrive`.
+     - The Controllers UI is in the Drive card (`#padName`, `#padRow`, `#padStatus`). The help overlay is `#padHelp`.
+     - **Camera director (B10):** `director` (`on`, `zoom`, `px`/`py` pan in video pixels). `directorApply(view, w, h, vw, vh)` is applied after each camera view's own fit/zoom in `camDraw` (stored as `cam.view`, also used by `camViewToVideo`), `cgDraw` (`cg.view`) and `sightTick` (`sight.view`). While it's on, the right stick pans, D-pad ▲▼ zooms and R3 resets, instead of aim, speed and set forward. It's not available in Tank mode.
+     - **Curling (B11):** `padCurlTurn()` is true on a human's turn. Then `cg.curl.padAim = { heading, power, chargeAt }`: the right stick turns the aim, holding A sweeps the power 50 → 230 → 50 every 1.6 s (with `padRumbleLevel(f)`), and releasing A calls `curlThrow`. `curlDraw` draws the aim arrow. `padConfirm` never stops a running camera game.
+     - `spheroAgent.controller()` reports its state, including `director` and `curlingAim`.
 3. **Shared helpers for automatic modes:** `autoDrive`, `abortableDelay`.
 4. **Autopilot:** `runPath()`, a pure-pursuit controller.
    - Look-ahead 14 cm; `doneCm` (default 7).
@@ -76,6 +93,30 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
 
 Top-level `function` declarations are globals. They can be hot-patched in a running page with `(0, eval)(source)`. `const` bindings can't be.
 
+## Robots (B47)
+
+- **The model:** `robots` is a list of `{ id: 'a' | 'b', primary, team, sphero, st }`.
+  - **Robot A** (`primary`) *is* the global `sphero` + `state`, so every older feature keeps working unchanged.
+  - **Extra robots** (`makeExtraRobot`) have their own `Sphero` instance and a small state (`newRobotState()`: `lastSample`, `lastSent`, `lastReq`, `lastHeading`, `headingOffset`, `voltage`, boost timing).
+  - Their sensors are described under "Details panels" below.
+- **Details panels:** `viewR()` is the robot shown in the Power, Device, Sensor stream, 3D, Collision and Link health panels (`viewRobotId`, set with **Show details** / `selectViewRobot`, which clears the charts and ends aiming on the robot it leaves).
+- **Keys:** Space = `stopDrive()` (every robot); Tab = `swapDriveRobot()` (only with two robots connected, otherwise normal focus). `endAiming(r)` clears `st.aiming`; `driveTick` calls it when you steer an aiming robot.
+  - `showSample()` feeds the value table, charts, recording and 3D view. `showPower()` feeds the Power panel.
+  - `readInfo()`, `renderStats()` and `drawOrientation()` read `viewR()`. Robot A's map, fusion and autopilot side effects stay in `onSensorPacket()`.
+  - Extra robots stream `extraLayout()`: A's selected sensors plus attitude, position and velocity, re-sent by `restreamExtras()` whenever A's streaming changes. They're decoded by `extraSensorPacket()` using `r.st.activeFields`.
+- **Aim & lights and Motor test** also act on `viewR()`. `syncAimLightsPanel()` shows the picked robot's values in that panel.
+  - Robot A's light, tail light and stabilisation now live in `state.led` (`{ colour, mode }`), `state.backLed` and `state.stab`, not in the panel's inputs. `ledDesired()` reads `state.led`; `applyBackLED()` sends `state.backLed`.
+  - Extra robots keep `st.backLed`, `st.stab` and `st.aiming`.
+- **Colours:** a robot's colour is its light: `robotColour(r)` (A: `state.led.colour`; others: `robotMeta(r).colour`).
+  - `setRobotColour(r, hex)` refuses a colour `coloursAlike()` to another connected robot's (hue within 30°, or two whites/greys; "off" is always allowed). `setManualColor()` (robot A) goes through it too.
+  - `claimRobotColour(r)` on connect picks a spare colour if its remembered one is taken.
+- **Manual controls:** `driveTarget()` is the robot the manual controls drive (`driveRobotId`, chosen with **Drive this** / `selectDriveRobot`; it falls back to A). `driveTick()` and the controller module (`drvSt()`) use it. `robotSend(r, speed, heading)` sends to any robot, with the start-up boost.
+- **Robot A only, for now:** automatic modes (`state.mode`: autopilot, replay, scripts, games, Claude's calls), fences, keep-in-view, the camera, the map and macros all act on robot A.
+- **Safety:** `stopDrive()` stops every robot (`stopExtraRobots`).
+- **Names and colours** are stored per device id in `robots.meta`. `renderRobots()` draws the Robots card (`#robotList`) and the "driving" badge (`#driveRobot`).
+- **Connecting:** `Sphero.request(taken)` refuses a device already connected in the page. `MAX_ROBOTS = 2` for now.
+- **Next steps:** B48 (bind each input source to a robot), B51 (two-colour camera tracking), B13 (a robot parameter on every `spheroAgent` call).
+
 ## Coordinate frames (the source of most bugs)
 
 - **Raw:** the robot's locator in cm (sensor value × 100). It's also the frame the camera homography was fitted in, so camera positions (`camFloor()`, `cgBall()`) are raw too. Raw axes don't rotate when the heading is reset.
@@ -89,6 +130,9 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 ```bash
 pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
+python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
+python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
+python3 tests/multi_robot_test.py      # 20 checks for two robots in one page (B47), about 1 minute
 ```
 
 How the simulator works:
@@ -96,6 +140,8 @@ How the simulator works:
   - Start the ball at `__bot.x = -45; __bot.y = -15` (world cm). There's a box obstacle at x 20–60 / y 40–80.
   - Walls default to x −90…130 / y −70…150; widen them with `window.__walls = [xMin, xMax, yMin, yMax]` before the mock loads.
   - `__bot.hOff` scrambles the robot's heading, for testing auto-aim.
+- **Two robots:** `mock_bluetooth.js` has two fake robots. The first `requestDevice()` gives A (`__bot`, which is also `__bots[0]`), the next gives B (`__bots[1]`). Set `window.__pick = 0` to make the chooser return robot A again.
+- **`mock_gamepad.js`:** a fake Xbox controller. Call `__pad.connect()`, `__pad.set('A', 1)`, `await __pad.tap('RB')`, `__pad.stick('L', x, y)`; rumbles are recorded in `__pad.pad.effects`. The fake robot also understands raw motors (tank-style physics). Keep the ball away from the box obstacle when a test needs it to move.
 - **`mock_camera.js`:** a canvas webcam that draws the ball in perspective, plus decoys. `window.__toy = { x, y }` adds a green card, and `__camProj(x, y)` gives its pixel.
 
 Testing tips:

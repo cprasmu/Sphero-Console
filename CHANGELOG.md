@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased: two robots (backlog B47)
+- **Connect another** now adds a second Mini instead of replacing the first.
+- A new **Robots** card lists each robot: name and colour (both editable, and remembered per robot), battery, position, **Drive this**, Identify, Set forward, Disconnect/Reconnect.
+- The pad, keys, Xbox controller (all modes) and phone tilt drive the robot you pick. The second robot gets the same start-up boost, its own heading and its own sensor stream.
+- **Show details** on a robot's row makes the Power, Device, Sensor stream, 3D orientation, Collision and Link health panels show that robot, with a coloured badge in each panel's title. The second robot streams the same sensors as the first.
+- The **Aim & lights** (aim, set forward, colour, tail light, stabilisation) and **Motor test** panels act on the robot picked with Show details. LED modes and reactions stay with robot A for now.
+- **Tab** swaps which robot you drive. Space stays STOP for both.
+- Fixed: a robot left aiming (Aim slider moved without pressing Set as forward) could not be driven. Steering it now ends the aiming, and so does moving the panels to the other robot.
+- **Colours are exclusive:** a colour too close to another robot's is refused, whether from the panel, the Robots card, the controller's X button or a script. On connect, a robot whose usual colour is taken gets a spare one.
+- STOP, Space and B stop both robots. Picking a robot that's already connected is refused. If the second robot disconnects, the controls go back to robot A.
+- Robot A keeps every existing feature (autopilot, map, camera, games, scripts, Claude).
+- New `spheroAgent.robots()`. The simulator now has two robots (`__bots[0]`, `__bots[1]`), and there's a new `tests/multi_robot_test.py`.
+
+## Unreleased: Xbox controller (backlog B01-B11)
+- **Camera director (B10):** click the left stick, then the right stick pans and the D-pad ▲▼ zooms every camera view (the Camera panel, Camera games and What Claude sees). Clicking the right stick resets the view. A 🎥 badge shows the zoom.
+- **Curling with the controller (B11):** on your turn the right stick aims (LB for fine aim). Hold A to charge: the power sweeps up and back down while the rumble builds. Let go to throw. A no longer stops a running camera game.
+- Proper Xbox controller support, with a Controller box in the Drive panel and a help overlay (Menu button).
+- **Driving modes:** Arcade (point the way), Racing (RT throttle, LT brake and reverse, stick steers) and Tank (one stick per motor). The View button switches between them.
+- **Buttons:**
+  - LB precision (a third of the max speed)
+  - RB turbo with a refilling meter
+  - right stick turns on the spot, and clicking it sets forward
+  - B stops (holding it keeps the ball stopped)
+  - A presses the open Play tab's main button
+  - X changes the light colour
+  - D-pad ▲▼ max speed
+- **Macro pad:** hold View and press ◀ or ▶ to record a move, then tap ◀ or ▶ to replay it.
+- **Drift tricks:** a quick LT tap while turning spins the ball. Tick Tricks to score spins and combos.
+- **Rumble feedback** for bumps, fences and the picture edge, coins, laps, going off the track, and low battery.
+- **Safety:** if the controller disconnects, the ball stops. A hidden tab never keeps driving on an old stick position.
+- New `spheroAgent.controller()`, a fake controller for the simulator, and `tests/gamepad_test.py`.
+
 ## 1.8 (build 9)
 - Curling: the game checks which way the ball faces before the first throw, so throws go where they're aimed even after a page reload.
 - Curling: longer push (1.3 s), so throws can reach about a metre on carpet.
