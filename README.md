@@ -27,10 +27,10 @@
 ### Two robots
 
 Connect a second Mini with **Connect another** (top right). The **Robots** card lists both robots, each with:
-- a name and a colour you can change (the colour is its light)
+- a name and a colour you can change. The colour is its light, and each robot must have its own: a colour too close to the other robot's is refused.
 - battery and position
 - **Drive this**: the pad, keys, Xbox controller and phone tilt then drive that robot
-- **Show details**: the Power, Device, Sensor stream, 3D orientation, Collision and Link health panels show that robot (each panel's title says which)
+- **Show details**: the Power, Device, Sensor stream, 3D orientation, Collision, Link health, **Aim & lights** and **Motor test** panels show and control that robot (each panel's title says which)
 - **Identify**: flashes its lights
 - **Set forward**
 - Disconnect / Reconnect

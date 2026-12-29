@@ -218,7 +218,7 @@
     </section>
 
     <section class="card disabled-when-off">
-      <h2>Aim &amp; lights</h2>
+      <h2>Aim &amp; lights <span class="pill viewBadge" hidden title="These controls are for this robot. Choose another with Show details in the Robots card."></span></h2>
       <div class="row"><label for="aim">Aim heading</label><input id="aim" type="range" min="0" max="359" value="0"><span class="val" id="aimV">0°</span></div>
       <div class="row"><span class="muted" style="flex:1">Turn until the blue tail light faces you, then:</span><button id="btnSetForward" class="small">Set as forward</button></div>
       <div class="row"><label for="ledMode">LED mode</label>
@@ -233,10 +233,11 @@
       <div class="row"><label for="ledColor">Main LED</label><input id="ledColor" type="color" value="#00a2ff"><button class="small" data-color="#ff0000">Red</button><button class="small" data-color="#00ff00">Green</button><button class="small" data-color="#0000ff">Blue</button><button class="small" data-color="#000000">Off</button></div>
       <div class="row"><label for="backLed">Tail light</label><input id="backLed" type="range" min="0" max="255" value="0"><span class="val" id="backLedV">0</span></div>
       <div class="row"><label for="stab">Stabilisation</label><input id="stab" type="checkbox" checked><span class="hint">Turn off to roll the ball by hand and watch the IMU</span></div>
+      <p class="hint" id="ledNote" style="margin:4px 0 0"></p>
     </section>
 
     <section class="card disabled-when-off">
-      <h2>Motor test</h2>
+      <h2>Motor test <span class="pill viewBadge" hidden title="These controls are for this robot. Choose another with Show details in the Robots card."></span></h2>
       <div class="row"><label for="mL">Left motor</label><input id="mL" type="range" min="-255" max="255" value="120"><span class="val" id="mLV">120</span></div>
       <div class="row"><label for="mR">Right motor</label><input id="mR" type="range" min="-255" max="255" value="120"><span class="val" id="mRV">120</span></div>
       <div class="row"><button id="btnMotorRun">Run for 1 s</button><button id="btnMotorSpin" class="small">Spin preset</button><button id="btnMotorOff" class="small">Motors off</button></div>
@@ -913,6 +914,7 @@ const state = {
   tilt: { on: false, calib: null, x: 0, y: 0, seen: false },
   mode: null, modeAC: null, lastDriveAt: 0, voltage: null,
   cam: { az: -35, el: 28 }, sphereStyle: 'solid',
+  led: { colour: '#00a2ff', mode: 'manual' }, backLed: 0, stab: true,   // robot A's light, tail light and stabilisation (the Aim & lights panel may be showing robot B)
 };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('sphero.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -1076,7 +1078,8 @@ sphero.addEventListener('status', async e => {
 });
 
 async function onConnected() {
-  try { await sphero.setStabilization($('#stab').checked); } catch (e) { log('ERR', e.message); }
+  try { await sphero.setStabilization(state.stab); } catch (e) { log('ERR', e.message); }
+  claimRobotColour(robots[0]);                              // its remembered colour (or another one, if robot B already has it)
   led.last = null; ledTick(true); applyBackLED();
   await readInfo();
   if (map.on) await setMapping(true);
@@ -1140,7 +1143,7 @@ function selectViewRobot(id) {
   showPower(st.voltage, r.primary ? null : '…');
   if (!r.primary && st.poll) st.poll();                    // fresh battery reading and state straight away
   $('#colCount').textContent = st.collisions || 0; $('#colLast').textContent = '';
-  orientDirty = true; readInfo(); renderStats(); renderRobots(true);
+  orientDirty = true; readInfo(); renderStats(); syncAimLightsPanel(); renderRobots(true);
 }
 const robotById = id => robots.find(r => r.id === id);
 /* the robot the manual controls drive: the picked one if it's connected, else robot A */
@@ -1154,11 +1157,35 @@ function selectDriveRobot(id) {
   log('INFO', `the controls now drive ${robotMeta(r).label}${r.primary ? ' (robot A)' : ''}`);
   renderRobots(true); return true;
 }
-function robotLed(r, hex) {
-  if (!r.sphero.connected) return;
-  if (r.primary) { setManualColor(hex); return; }
-  const [R, G, B] = hexToRgb(hex); r.sphero.setMainLED(R, G, B);
+/* ---- colours: each robot's colour is its light, and no two robots may look alike ---- */
+const SPARE_COLOURS = ['#00ff00', '#ff8000', '#ff00ff', '#ffff00', '#00ffff', '#00a2ff', '#ff0000', '#8000ff', '#ffffff'];
+const robotColour = r => r.primary ? state.led.colour : robotMeta(r).colour;
+function coloursAlike(a, b) {
+  if (!a || !b) return false;
+  const A = hexToRgb(a), B = hexToRgb(b);
+  if (Math.max(...A) < 40 || Math.max(...B) < 40) return false;          // "off" can be shared
+  const [ha, sa, va] = rgbHsv(...A), [hb, sb, vb] = rgbHsv(...B);
+  if (sa < 0.25 || sb < 0.25) return sa < 0.25 && sb < 0.25 && Math.abs(va - vb) < 0.35;   // whites and greys
+  return Math.min(Math.abs(ha - hb), 360 - Math.abs(ha - hb)) < 30;
 }
+/* the robot whose colour is too close to `hex`, or null */
+function colourClash(r, hex) { return robots.find(o => o !== r && (o.primary || o.sphero.connected) && coloursAlike(hex, robotColour(o))) || null; }
+function setRobotColour(r, hex) {
+  const clash = colourClash(r, hex);
+  if (clash) { const t = `That colour is too close to ${robotMeta(clash).label}'s. Each robot needs its own colour.`; log('INFO', t); if (viewR() === r) { ledClashNote(t); $('#ledColor').value = robotColour(r); } renderRobots(true); return false; }
+  if (Math.max(...hexToRgb(hex)) >= 40) saveRobotMeta(r, { colour: hex });   // "off" isn't a team colour
+  if (r.primary) { state.led.colour = hex; state.led.mode = 'manual'; ledTick(true); }
+  else if (r.sphero.connected) r.sphero.setMainLED(...hexToRgb(hex));
+  if (viewR() === r) { $('#ledColor').value = hex; if (r.primary) $('#ledMode').value = 'manual'; if (performance.now() - ledClashShown > 300) $('#ledNote').textContent = r.primary ? '' : $('#ledNote').textContent; }
+  return true;
+}
+/* on connect: use the robot's remembered colour, or the first spare one if another robot already has it */
+function claimRobotColour(r) {
+  let c = robotMeta(r).colour;
+  if (colourClash(r, c)) { c = SPARE_COLOURS.find(x => !colourClash(r, x)) || c; log('INFO', `${robotMeta(r).label}'s usual colour is taken, so it's ${c} for now`); }
+  setRobotColour(r, c);
+}
+function robotLed(r, hex) { return setRobotColour(r, hex); }
 /* drive an extra robot: the same start-up boost as robot A (shared kick / min settings), its own timing */
 function robotSend(r, speed, heading) {
   if (r.primary) { sendDrive(speed, heading); return; }
@@ -1205,7 +1232,7 @@ async function setupExtraRobot(r) {
   const sp = r.sphero, st = r.st;
   st.connectedAt = Date.now(); st.lastSent = { speed: 0, heading: 0 }; st.lastReq = { speed: 0, heading: 0 }; st.lastHeading = 0;
   try { await sp.setStabilization(true); } catch {}
-  robotLed(r, robotMeta(r).colour); sp.setBackLED(0);
+  st.backLed = 0; st.stab = true; claimRobotColour(r); sp.setBackLED(0);
   await streamExtra(r);
   try { await sp.configureCollision(+$('#colSens').value || 50); } catch {}
   const poll = async () => {
@@ -1260,7 +1287,7 @@ async function identifyRobot(r) {
     r.sphero.setMainLED(255, 255, 255); r.sphero.setBackLED(255); await new Promise(z => setTimeout(z, 180));
     r.sphero.setMainLED(0, 0, 0); r.sphero.setBackLED(0); await new Promise(z => setTimeout(z, 140));
   }
-  if (r.primary) { led.last = null; ledTick(true); applyBackLED(); } else { r.sphero.setMainLED(R, G, B); }
+  if (r.primary) { led.last = null; ledTick(true); applyBackLED(); } else { r.sphero.setMainLED(R, G, B); r.sphero.setBackLED(r.st.backLed || 0); }
 }
 async function robotSetForward(r) {
   if (!r.sphero.connected) return;
@@ -1276,7 +1303,7 @@ function renderRobots(force) {
   const rows = robots.map(r => {
     const m = robotMeta(r), on = r.sphero.connected, s = r.st.lastSample, drive = driveTarget() === r, view = viewR() === r;
     const pos = 'posX' in s ? `${s.posX.toFixed(0)}, ${s.posY.toFixed(0)} cm` : '–';
-    return { r, m, on, drive, view, key: [r.id, m.label, m.colour, on, drive, view, r.sphero.device && r.sphero.device.name].join('|'),
+    return { r, m, on, drive, view, key: [r.id, m.label, robotColour(r), on, drive, view, r.sphero.device && r.sphero.device.name].join('|'),
              live: `${on ? 'connected' : r.sphero.device ? 'disconnected' : 'not connected'} · battery ${on ? pct(r.st.voltage) : '–'} · position ${on ? pos : '–'}` };
   });
   const sig = rows.map(x => x.key).join('#');
@@ -1284,7 +1311,7 @@ function renderRobots(force) {
     robotsRendered = sig;
     box.innerHTML = rows.map(({ r, m, on, drive, view }) => `
       <div class="robotrow${drive ? ' driving' : ''}" data-robot="${r.id}">
-        <input type="color" class="rbColour" value="${m.colour}" title="This robot's colour (its light)">
+        <input type="color" class="rbColour" value="${robotColour(r)}" title="This robot's colour (its light). Each robot needs its own.">
         <input type="text" class="rbLabel" value="${m.label.replace(/"/g, '&quot;')}" maxlength="16" title="Name this robot">
         <span class="muted rbDev">${r.id.toUpperCase()}${r.sphero.device ? ' · ' + (r.sphero.device.name || '') : ''}</span>
         <span class="right">
@@ -1298,7 +1325,7 @@ function renderRobots(force) {
       </div>`).join('') + (sphero.connected && robots.length < MAX_ROBOTS ? '<p class="hint" style="margin:6px 0 0">Wake your other Mini and press <b>Connect another</b> (top right) to add it.</p>' : '');
     box.querySelectorAll('.robotrow').forEach(row => {
       const r = robotById(row.dataset.robot);
-      row.querySelector('.rbColour').oninput = e => { saveRobotMeta(r, { colour: e.target.value }); robotLed(r, e.target.value); };
+      row.querySelector('.rbColour').onchange = e => { if (!setRobotColour(r, e.target.value)) e.target.value = robotColour(r); };
       row.querySelector('.rbLabel').onchange = e => saveRobotMeta(r, { label: e.target.value.trim() || r.team.name });
       row.querySelector('.rbDrive').onclick = () => selectDriveRobot(r.id);
       row.querySelector('.rbView').onclick = () => selectViewRobot(r.id);
@@ -1312,9 +1339,9 @@ function renderRobots(force) {
   }
   rows.forEach(({ r, live }) => { const el = box.querySelector(`[data-robot="${r.id}"] .rbLive`); if (el) el.textContent = live; });
   const t = driveTarget(), badge = $('#driveRobot');
-  if (badge) { badge.hidden = robots.length < 2; badge.textContent = '● ' + robotMeta(t).label; badge.style.color = robotMeta(t).colour; }
-  const vm = robotMeta(viewR());
-  document.querySelectorAll('.viewBadge').forEach(b => { b.hidden = robots.length < 2; b.textContent = '● ' + vm.label; b.style.color = vm.colour; });
+  if (badge) { badge.hidden = robots.length < 2; badge.textContent = '● ' + robotMeta(t).label; badge.style.color = robotColour(t); }
+  const vm = robotMeta(viewR()), vc = robotColour(viewR());
+  document.querySelectorAll('.viewBadge').forEach(b => { b.hidden = robots.length < 2; b.textContent = '● ' + vm.label; b.style.color = vc; });
 }
 setInterval(() => renderRobots(false), 500);
 renderRobots(true);
@@ -1857,8 +1884,8 @@ function padConfirm() {
 }
 function padNextColour() {
   if (typeof cam !== 'undefined' && cam.on && cam.tracking && cam.lockLed) { padToast('The camera is using the ball\'s light to track it, so X can\'t change the colour now'); return; }
-  const cur = $('#ledColor').value.toLowerCase(), i = PAD_COLOURS.indexOf(cur), next = PAD_COLOURS[(i + 1) % PAD_COLOURS.length];
-  setManualColor(next); padToast('Light colour ' + next);
+  const T = driveTarget(), cur = robotColour(T).toLowerCase(), i = PAD_COLOURS.indexOf(cur);   // the robot being driven; skips colours another robot has
+  for (let k = 1; k <= PAD_COLOURS.length; k++) { const next = PAD_COLOURS[(i + k) % PAD_COLOURS.length]; if (!colourClash(T, next)) { setRobotColour(T, next); padToast('Light colour ' + next); return; } }
 }
 function padSpeedStep(d) {
   const s = $('#maxSpeed'); s.value = clamp(+s.value + d, +s.min, +s.max); $('#maxSpeedV').textContent = s.value; padToast('Max speed ' + s.value);
@@ -2090,7 +2117,7 @@ function currentVector() {
 }
 function driveTick() {
   const T = driveTarget(), TS = T.st;                       // B47: the robot the manual controls drive
-  if (!T.sphero.connected || (T.primary && state.aiming) || ctl.tank.active) return;
+  if (!T.sphero.connected || TS.aiming || ctl.tank.active) return;   // robot A's st is state
   const now = performance.now();
   if (now - ctl.polledAt > 250) { state.pad.x = state.pad.y = 0; state.padCmd = null; }   // page hidden: never keep driving on a stale stick
   const cmd = !state.joy.active && state.padCmd && now - state.padCmd.at < 250 ? state.padCmd : null;   // racing / turbo / spin / aim from the controller
@@ -2178,14 +2205,19 @@ function drawJoystick() {
 /* ---------- aim, LEDs, stabilisation ---------- */
 let aimTimer = null;
 $('#aim').oninput = e => {
-  const hd = +e.target.value; $('#aimV').textContent = hd + '°';
-  if (!sphero.connected) return;
-  if (!state.aiming) { state.aiming = true; sphero.setBackLED(255); }
-  if (sphero.writesInFlight <= 1) sphero.drive(0, hd);
-  clearTimeout(aimTimer); aimTimer = setTimeout(() => sphero.drive(0, +$('#aim').value), 120);
-  state.lastHeading = hd;
+  const hd = +e.target.value, r = viewR(), sp = r.sphero, st = r.st; $('#aimV').textContent = hd + '°';   // B47: the robot picked with "Show details"
+  if (!sp.connected) return;
+  if (!st.aiming) { st.aiming = true; sp.setBackLED(255); }
+  if (sp.writesInFlight <= 1) sp.drive(0, hd);
+  clearTimeout(aimTimer); aimTimer = setTimeout(() => sp.drive(0, +$('#aim').value), 120);
+  st.lastHeading = hd;
 };
 $('#btnSetForward').onclick = async () => {
+  const r = viewR();
+  if (!r.primary) {
+    await robotSetForward(r); r.st.aiming = false; $('#aim').value = 0; $('#aimV').textContent = '0°';
+    if (r.sphero.connected) r.sphero.setBackLED(r.st.backLed || 0); return;
+  }
   try {
     await resetHeadingKeepMap();
     $('#aim').value = 0; $('#aimV').textContent = '0°';
@@ -2210,7 +2242,7 @@ function ledDesired(now) {
     const k = 0.15 + 0.85 * (Math.sin(now / 280) + 1) / 2; return [255 * k, 110 * k, 0].map(Math.round);
   }
   const s = state.lastSample, fresh = s.t && Date.now() - s.t < 600;
-  switch ($('#ledMode').value) {
+  switch (state.led.mode) {
     case 'speed': {
       const f = fresh && 'velX' in s ? clamp(Math.hypot(s.velX, s.velY) / 120, 0, 1) : clamp(state.lastSent.speed / 200, 0, 1);
       return hsl(220 * (1 - f));
@@ -2222,7 +2254,7 @@ function ledDesired(now) {
       return hsl((Math.atan2(s.roll, s.pitch) / D2R + 360) % 360, 1, 0.08 + 0.42 * mag);
     }
     case 'party': return hsl((now / 8) % 360);
-    default: return hexToRgb($('#ledColor').value);
+    default: return hexToRgb(state.led.colour);
   }
 }
 function ledTick(force = false) {
@@ -2233,27 +2265,57 @@ function ledTick(force = false) {
   sphero.setMainLED(...rgb); led.last = key; led.lastSendAt = now; orientDirty = true;
 }
 setInterval(ledTick, 100);
-function setManualColor(hexColor) { $('#ledColor').value = hexColor; $('#ledMode').value = 'manual'; ledTick(true); }
-$('#ledColor').oninput = () => { $('#ledMode').value = 'manual'; ledTick(); };
-$('#ledMode').onchange = () => ledTick(true);
-document.querySelectorAll('[data-color]').forEach(b => b.onclick = () => setManualColor(b.dataset.color));
-function applyBackLED() { const v = +$('#backLed').value; $('#backLedV').textContent = v; if (sphero.connected) sphero.setBackLED(v); }
-$('#backLed').oninput = applyBackLED;
-$('#stab').onchange = async e => { try { await sphero.setStabilization(e.target.checked); log('INFO', 'stabilisation ' + (e.target.checked ? 'on' : 'off')); } catch (err) { log('ERR', err.message); } };
+/* robot A's fixed colour (scripts, the Robots card, the controller). Refused if robot B already has that colour. */
+function setManualColor(hexColor) { return setRobotColour(robots[0], hexColor); }
+function applyBackLED() {
+  if (viewR().primary) { $('#backLed').value = state.backLed; $('#backLedV').textContent = state.backLed; }
+  if (sphero.connected) sphero.setBackLED(state.backLed);
+}
+/* ---- the Aim & lights panel acts on the robot picked with "Show details" (B47) ---- */
+let ledClashShown = 0;
+function ledClashNote(text) { $('#ledNote').textContent = text; ledClashShown = performance.now(); }
+$('#ledColor').oninput = e => {
+  const r = viewR(), clash = colourClash(r, e.target.value);
+  if (clash) { ledClashNote(`That's too close to ${robotMeta(clash).label}'s colour. Each robot needs its own colour, so pick a different one.`); return; }
+  setRobotColour(r, e.target.value);
+};
+$('#ledColor').onchange = e => { const r = viewR(); if (colourClash(r, e.target.value)) e.target.value = robotColour(r); };
+$('#ledMode').onchange = e => { if (!viewR().primary) return; state.led.mode = e.target.value; ledTick(true); };
+document.querySelectorAll('[data-color]').forEach(b => b.onclick = () => setRobotColour(viewR(), b.dataset.color));
+$('#backLed').oninput = e => {
+  const r = viewR(), v = +e.target.value; $('#backLedV').textContent = v;
+  if (r.primary) { state.backLed = v; applyBackLED(); } else { r.st.backLed = v; if (r.sphero.connected) r.sphero.setBackLED(v); }
+};
+$('#stab').onchange = async e => {
+  const r = viewR(), on = e.target.checked; r.st.stab = on;   // robot A's st is state
+  try { if (r.sphero.connected) await r.sphero.setStabilization(on); log('INFO', `${r.primary ? '' : robotMeta(r).label + ': '}stabilisation ${on ? 'on' : 'off'}`); } catch (err) { log('ERR', err.message); }
+};
+/* show the picked robot's settings in the Aim & lights panel */
+function syncAimLightsPanel() {
+  const r = viewR(), st = r.st;
+  $('#ledColor').value = robotColour(r);
+  $('#ledMode').value = r.primary ? state.led.mode : 'manual';
+  $('#ledMode').disabled = !r.primary; $('#ledCollision').disabled = $('#ledBattery').disabled = !r.primary;
+  $('#backLed').value = r.primary ? state.backLed : (st.backLed || 0); $('#backLedV').textContent = $('#backLed').value;
+  $('#stab').checked = r.primary ? state.stab : st.stab !== false;
+  $('#aim').value = 0; $('#aimV').textContent = '0°';
+  $('#ledNote').textContent = r.primary ? '' : 'LED modes and reactions are for robot A for now; this robot keeps a fixed colour.';
+}
 
 /* ---------- motor test ---------- */
 for (const id of ['mL', 'mR']) $('#' + id).oninput = e => $('#' + id + 'V').textContent = e.target.value;
 let motorTimer = null;
 async function runMotors(l, r) {
+  const sp = viewR().sphero;                                // B47: the robot picked with "Show details"
   clearTimeout(motorTimer);
   try {
-    await sphero.rawMotors(l, r); log('INFO', `raw motors L=${l} R=${r}`);
-    motorTimer = setTimeout(() => sphero.rawMotors(0, 0).catch(e => log('ERR', e.message)), 1000);
+    await sp.rawMotors(l, r); log('INFO', `raw motors L=${l} R=${r}`);
+    motorTimer = setTimeout(() => sp.rawMotors(0, 0).catch(e => log('ERR', e.message)), 1000);
   } catch (e) { log('ERR', e.message); }
 }
 $('#btnMotorRun').onclick = () => runMotors(+$('#mL').value, +$('#mR').value);
 $('#btnMotorSpin').onclick = () => runMotors(120, -120);
-$('#btnMotorOff').onclick = () => { clearTimeout(motorTimer); sphero.rawMotors(0, 0).catch(e => log('ERR', e.message)); };
+$('#btnMotorOff').onclick = () => { clearTimeout(motorTimer); viewR().sphero.rawMotors(0, 0).catch(e => log('ERR', e.message)); };
 
 /* ---------- collision ---------- */
 $('#colSens').oninput = e => $('#colSensV').textContent = e.target.value;
@@ -2898,8 +2960,8 @@ async function startGame() {
     const ac = new AbortController(); takeControl('game', ac);
     ac.signal.addEventListener('abort', () => endGame('stopped'));
     autoDrive(0, state.lastHeading, true);
-    game.prevStab = $('#stab').checked;
-    try { await sphero.setStabilization(false); $('#stab').checked = false; } catch (e) { log('ERR', e.message); }
+    game.prevStab = state.stab;
+    try { await sphero.setStabilization(false); state.stab = false; if (viewR().primary) $('#stab').checked = false; } catch (e) { log('ERR', e.message); }
     try { await ensureStreaming(['att'], 50); } catch (e) { log('ERR', e.message); }
   }
   Object.assign(game.m, { x: game.W / 2, y: game.H / 2, vx: 0, vy: 0 });
@@ -2918,7 +2980,7 @@ function endGame(reason) {
   $('#btnGame').textContent = 'Play again';
   if (game.usingBall) {
     releaseControl('game');
-    $('#stab').checked = game.prevStab;
+    state.stab = game.prevStab; if (viewR().primary) $('#stab').checked = game.prevStab;
     if (sphero.connected) sphero.setStabilization(game.prevStab).catch(() => {});
   }
   if (finished) { beep(660, 120); setTimeout(() => beep(990, 200), 130); }
@@ -3107,9 +3169,9 @@ async function runScript(codeOverride, who) {
       for (let i = 1; i <= steps; i++) { autoDrive(0, h0 + degrees * i / steps, true); await delay(ms / steps); }
     },
     delay, wait: s => delay(s * 1000),
-    setColor: async (a, b, c) => { check(); setManualColor(rgbToHex(parseColor(a, b, c))); },
-    setTailLight: async v => { check(); $('#backLed').value = clamp(Math.round(v), 0, 255); applyBackLED(); },
-    setStabilization: async on => { needBot(); $('#stab').checked = !!on; await sphero.setStabilization(!!on); },
+    setColor: async (a, b, c) => { check(); if (!setManualColor(rgbToHex(parseColor(a, b, c)))) throw new Error('that colour is too close to the other robot\'s'); },
+    setTailLight: async v => { check(); state.backLed = clamp(Math.round(v), 0, 255); applyBackLED(); },
+    setStabilization: async on => { needBot(); state.stab = !!on; if (viewR().primary) $('#stab').checked = !!on; await sphero.setStabilization(!!on); },
     resetHeading: async () => { needBot(); await resetHeadingKeepMap(); },
     driveTo: async (x, y, speed = 60) => {
       needBot(); await ensureStreaming(['loc'], 100); await waitForSensor('posX', 2500, signal);
@@ -4562,7 +4624,7 @@ window.spheroAgent = {
       batteryVolts: state.voltage, batteryPercent: state.voltage ? Math.round(clamp((state.voltage - 3.5) / 0.7, 0, 1) * 100) : null,
       mode: state.mode || 'manual', busy: agent.busy || script.running, heading: state.lastHeading, speed: state.lastSent.speed,
       streaming: state.streaming, collisionDetection: state.collisionOn, mapPosition: r && { x: round1(r.x), y: round1(r.y) },
-      bumps: map.hits.length, metresDriven: round1(map.driven / 100), headingOffsetDeg: Math.round(state.headingOffset), stabilisation: $('#stab').checked, ledMode: $('#ledMode').value,
+      bumps: map.hits.length, metresDriven: round1(map.driven / 100), headingOffsetDeg: Math.round(state.headingOffset), stabilisation: state.stab, ledMode: state.led.mode,
     };
   },
   async getSensors() { const s = { ...state.lastSample }; for (const k in s) if (typeof s[k] === 'number' && k !== 't') s[k] = Math.round(s[k] * 1000) / 1000; s.ageMs = s.t ? Date.now() - s.t : null; return s; },

@@ -103,6 +103,12 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
   - `showSample()` feeds the value table, charts, recording and 3D view. `showPower()` feeds the Power panel.
   - `readInfo()`, `renderStats()` and `drawOrientation()` read `viewR()`. Robot A's map, fusion and autopilot side effects stay in `onSensorPacket()`.
   - Extra robots stream `extraLayout()`: A's selected sensors plus attitude, position and velocity, re-sent by `restreamExtras()` whenever A's streaming changes. They're decoded by `extraSensorPacket()` using `r.st.activeFields`.
+- **Aim & lights and Motor test** also act on `viewR()`. `syncAimLightsPanel()` shows the picked robot's values in that panel.
+  - Robot A's light, tail light and stabilisation now live in `state.led` (`{ colour, mode }`), `state.backLed` and `state.stab`, not in the panel's inputs. `ledDesired()` reads `state.led`; `applyBackLED()` sends `state.backLed`.
+  - Extra robots keep `st.backLed`, `st.stab` and `st.aiming`.
+- **Colours:** a robot's colour is its light: `robotColour(r)` (A: `state.led.colour`; others: `robotMeta(r).colour`).
+  - `setRobotColour(r, hex)` refuses a colour `coloursAlike()` to another connected robot's (hue within 30°, or two whites/greys; "off" is always allowed). `setManualColor()` (robot A) goes through it too.
+  - `claimRobotColour(r)` on connect picks a spare colour if its remembered one is taken.
 - **Manual controls:** `driveTarget()` is the robot the manual controls drive (`driveRobotId`, chosen with **Drive this** / `selectDriveRobot`; it falls back to A). `driveTick()` and the controller module (`drvSt()`) use it. `robotSend(r, speed, heading)` sends to any robot, with the start-up boost.
 - **Robot A only, for now:** automatic modes (`state.mode`: autopilot, replay, scripts, games, Claude's calls), fences, keep-in-view, the camera, the map and macros all act on robot A.
 - **Safety:** `stopDrive()` stops every robot (`stopExtraRobots`).
@@ -125,7 +131,7 @@ pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
 python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
 python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
-python3 tests/multi_robot_test.py      # 15 checks for two robots in one page (B47), about 1 minute
+python3 tests/multi_robot_test.py      # 18 checks for two robots in one page (B47), about 1 minute
 ```
 
 How the simulator works:
