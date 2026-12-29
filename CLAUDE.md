@@ -90,7 +90,9 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
    - `autoAim()`.
 8. **Camera games:** the `cg` object; coin collector, race track (gates, laps, ghost, autopilot lap), follow me (`cgFindBlob` on a second hue), and curling (`cg.curl`, `curlThrow`, `curlStartGame`, `CURL_BURST = 1300` ms, `curlPower(len) = 50 + 1.6 × drag cm`). Also `cgDraw` and `cgTick`.
 9. **Claude drives by sight:** `sight`, `sightScan` (coloured objects), `sightTick` (the full-window "What Claude sees" overlay with a floor grid), `sightReport`, `sightGoTo`, `userToRaw`, `mapToPixel`, `pixelToMap`.
-10. **Remote control by Claude:** `window.spheroAgent`. Its `help()` text lists every call. Then floating panels, tabs, the main render loop `frame()` (it calls `cgTick` and `sightTick`), and PWA registration.
+10. **Remote control by Claude:** `window.spheroAgent`. Its `help()` text lists every call.
+   - **Robot parameter (B13):** calls take an optional last argument resolved by `agentRobot(which)` (`'a'`, `'b'` or a name; nothing = robot A). `agentOnlyA(which, what)` guards the calls that are robot A's (map, autopilot, camera, curling, `run`).
+   - On extra robots, `agentOnExtra(r, label, fn)` sets `r.st.auto = { ac }` while Claude drives; `extraSend()` sends through `robotSend`. `stopExtraRobots()`, `stopRobot(r)` and manual input in `driveRobot()` abort it. `extraStatus(r)` is `status('b')`. `sightReport()` adds `robots` for `look()`. Then floating panels, tabs, the main render loop `frame()` (it calls `cgTick` and `sightTick`), and PWA registration.
 
 Top-level `function` declarations are globals. They can be hot-patched in a running page with `(0, eval)(source)`. `const` bindings can't be.
 
@@ -122,7 +124,7 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 - **Safety:** `stopDrive()` stops every robot (`stopExtraRobots`).
 - **Names and colours** are stored per device id in `robots.meta`. `renderRobots()` draws the Robots card (`#robotList`) and the "driving" badge (`#driveRobot`).
 - **Connecting:** `Sphero.request(taken)` refuses a device already connected in the page. `MAX_ROBOTS = 2` for now.
-- **Next steps:** B48 (bind each input source to a robot), B51 (two-colour camera tracking), B13 (a robot parameter on every `spheroAgent` call).
+- **Next steps:** B51 (two-colour camera tracking), then camera driving for robot B. B48 (input layer) and B13 (robot parameter) are done.
 
 ## Coordinate frames (the source of most bugs)
 
@@ -137,10 +139,11 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
 ```bash
 pip install playwright && python3 -m playwright install chromium
 python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to watch, --screenshots to refresh docs/images
-python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
+python3 tests/gamepad_test.py          # 19 checks for the Xbox controller (B01-B09), about 1 minute
 python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
 python3 tests/multi_robot_test.py      # 20 checks for two robots in one page (B47), about 1 minute
 python3 tests/controllers_test.py      # 11 checks for the input layer and two controllers (B48), about 1 minute
+python3 tests/agent_robots_test.py     # 8 checks for Claude's robot parameter (B13), about 1 minute
 ```
 
 How the simulator works:

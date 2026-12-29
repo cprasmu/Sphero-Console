@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: Claude drives either robot (backlog B13)
+- Every `spheroAgent` call takes an optional robot as its last argument: `'a'`, `'b'` or the robot's name. Without one, calls act on robot A as before.
+- On robot B Claude can use `status`, `getSensors`, `roll`, `spin`, `setColor`, `setTailLight`, `setForward` and `stop`, and it can drive both robots at the same time. The map, autopilot, camera driving, curling and scripts stay with robot A for now, and say so if asked for robot B.
+- STOP, Space, any controller's B, or driving robot B by hand interrupts Claude on it. `stop('b')` stops only robot B.
+- `look()` lists both robots; robot B comes with its own position estimate until the camera can track two colours (B51).
+- New `setForward(robot)`; `robots()` says whether Claude is driving each robot. New `tests/agent_robots_test.py`.
+
 ## Unreleased: input layer and Controllers card (backlog B48)
 - A new **Controllers** card lists every input: each Xbox controller, the keyboard, the on-screen pad and phone tilt. For each one you choose what it drives: **Follows Drive this** (the robot picked in the Robots card or with Tab), a particular robot, or **Nothing**. Your choices are remembered.
 - **Two controllers drive two robots:** with two controllers and two robots connected, controller 1 drives robot A and controller 2 the other, both at once. Each controller has its own mode (Arcade, Racing, Tank), turbo meter, aim and spins.

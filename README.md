@@ -38,7 +38,7 @@ Connect a second Mini with **Connect another** (top right). The **Robots** card 
 - **Set forward**
 - Disconnect / Reconnect
 
-**STOP**, Space and the controller's B stop **both** robots. The autopilot, map, camera, games, scripts and Claude still work on the first robot (A). Two-player games and two-robot camera tracking come next (see [the backlog](docs/2027_NP_Backlog.md)).
+**STOP**, Space and the controller's B stop **both** robots. The autopilot, map, camera, games and scripts still work on the first robot (A); Claude can roll, spin, light and stop either robot. Two-player games and two-robot camera tracking come next (see [the backlog](docs/2027_NP_Backlog.md)).
 
 ### Camera games
 
@@ -54,6 +54,8 @@ Connect a second Mini with **Connect another** (top right). The **Robots** card 
 The page has a small control API, `window.spheroAgent`. With the [Claude in Chrome](https://claude.com/chrome) extension, Claude can use it to run diagnostics, drive shapes, explore, calibrate, and play curling against you. With the camera on, Claude can also **drive by sight**: the "What Claude sees" view lays a centimetre grid over the floor and labels everything coloured, so Claude can look and then drive to things.
 
 ![What Claude sees](docs/images/claude-view.jpg)
+
+With two robots, Claude can drive both (and both at once) by naming the robot in each call; the camera-based driving stays with robot A for now.
 
 Nothing happens until you tick **Allow Claude to control**. **STOP**, the Space bar, or touching the drive pad always takes control back. See [docs/CLAUDE.md](docs/CLAUDE.md) for the API, and [`skill/`](skill/) for a ready-made Claude skill.
 
@@ -145,6 +147,7 @@ python3 tests/gamepad_test.py              # the Xbox controller features
 python3 tests/gamepad_camera_test.py       # controller + camera: camera director, curling throws
 python3 tests/multi_robot_test.py          # two robots in one page
 python3 tests/controllers_test.py          # two controllers, the Controllers card
+python3 tests/agent_robots_test.py         # Claude driving either robot
 ```
 
 To run the same test on GitHub for every push, move `ci/tests.yml` to `.github/workflows/tests.yml`.
