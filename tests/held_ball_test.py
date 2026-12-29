@@ -74,7 +74,7 @@ async def main(args):
 
         # --- tilt forward, right, level ---
         a0 = await bots()
-        await tilt(1, pitch=20)
+        await tilt(1, pitch=-20)
         await wait(800)
         a1 = await bots()
         fwd = await js('state.lastSent')
@@ -85,7 +85,7 @@ async def main(args):
         await wait(500)
         level = await js('state.lastSent')
         a2 = await bots()
-        check('tilting Green forward drives Blue forward, tilting right turns it right, level stops it (Green never moves)', moved(a0[0], a1[0]) > 15 and fwd['speed'] > 50 and abs(fwd['heading']) < 5
+        check('tilting Green forward (its far side down, tail light toward you) drives Blue forward, tilting right turns it right, level stops it (Green never moves)', moved(a0[0], a1[0]) > 15 and fwd['speed'] > 50 and abs(fwd['heading']) < 5
               and 80 < right['heading'] < 100 and level['speed'] == 0 and moved(a0[1], a2[1]) < 1 and a2[1]['s'] == 0,
               f"forward {fwd}, right {right}, level {level}")
 
@@ -102,7 +102,7 @@ async def main(args):
         check('the keys and Claude can\'t drive the ball you are holding', moved(a2[1], b1[1]) < 1 and 'being held' in claude.get('error', ''), claude.get('error', ''))
 
         # --- dropping it stops the runner until Set forward ---
-        await tilt(1, pitch=20)
+        await tilt(1, pitch=-20)
         await wait(500)
         moving = (await js('state.lastSent'))['speed']
         await js('__bots[1].acc = [0, 0, 0.05]')          # free fall
@@ -115,16 +115,16 @@ async def main(args):
         await pg.click('#heldFwd')                          # re-zero at the current tilt (20°): level again
         await wait(400)
         rezero = (await js('state.lastSent'))['speed']
-        await tilt(1, pitch=40)
+        await tilt(1, pitch=-40)
         await wait(500)
         again = (await js('state.lastSent'))['speed']
-        await tilt(1, pitch=20)
+        await tilt(1, pitch=-20)
         await wait(400)
         check('dropping the held ball stops Blue, and it stays stopped until Set forward (which re-zeroes the tilt)', moving > 50 and not dropped['armed'] and 'Dropped' in dropped['note'] and stop1 == 0
               and still == 0 and rezero == 0 and again > 50, f"{dropped['note']}; after Set forward: {rezero}, tilted more: {again}")
 
         # --- losing its signal stops the runner ---
-        await tilt(1, pitch=40)
+        await tilt(1, pitch=-40)
         await wait(400)
         await js('robots[1].sphero.setSensorStreaming(0, 0, 0)')
         await wait(700)
@@ -144,7 +144,7 @@ async def main(args):
         await wait(1000)
         hb = await ev('spheroAgent.heldBall()')
         c0 = await bots()
-        await tilt(0, pitch=20)
+        await tilt(0, pitch=-20)
         await wait(800)
         c1 = await bots()
         await tilt(0)

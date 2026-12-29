@@ -2774,7 +2774,8 @@ function heldSample(r, s) {
   }
   if (!held.armed || !held.calib || !('pitch' in s)) { held.vec = { x: 0, y: 0 }; return; }
   const full = held.cfg.tilt, fx = held.cfg.fx ? -1 : 1, fy = held.cfg.fy ? -1 : 1;
-  let x = clamp((s.roll - held.calib.r) / full, -1, 1) * fx, y = clamp(-(s.pitch - held.calib.p) / full, -1, 1) * fy;   // same as the Tilt game
+  // held with its tail light toward you: roll right = right; pitch down = tilting the far side away from you = forward (checked on a real Mini)
+  let x = clamp((s.roll - held.calib.r) / full, -1, 1) * fx, y = clamp((s.pitch - held.calib.p) / full, -1, 1) * fy;
   const m = Math.hypot(x, y);
   if (m < HELD.DEAD) x = y = 0; else { const k = Math.min(1, (m - HELD.DEAD) / (1 - HELD.DEAD)) / m; x *= k; y *= k; }
   held.vec = { x, y };
@@ -5407,7 +5408,7 @@ window.spheroAgent = {
   async heldBall() {
     const run = held.on ? srcRobot('held') : null, s = held.on ? held.robot.st.lastSample : {};
     return { on: held.on, holding: held.on ? held.robot.id : null, drives: run ? run.id : null, armed: held.armed, note: held.note,
-      steer: { x: round1(held.vec.x), y: round1(held.vec.y) }, tilt: held.on && held.calib && 'pitch' in s ? { forwardDeg: round1(s.pitch - held.calib.p), rightDeg: round1(s.roll - held.calib.r) } : null,
+      steer: { x: round1(held.vec.x), y: round1(held.vec.y) }, tilt: held.on && held.calib && 'pitch' in s ? { forwardDeg: round1(held.calib.p - s.pitch), rightDeg: round1(s.roll - held.calib.r) } : null,
       fullSpeedAtDeg: held.cfg.tilt };
   },
   async bumperCars() {
