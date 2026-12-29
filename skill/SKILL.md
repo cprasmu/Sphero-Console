@@ -21,6 +21,7 @@ This skill comes with **Sphero Console** (version 1.8), a ready-made app for the
   - **Follow me:** the ball chases a coloured card or toy.
   - **Curling:** a post-it is the target. Each player drags from the ball to aim and set the power, the ball gets one push, and the camera measures how close it stopped. Play against Claude or another person.
 - **Two robots:** "Connect another" adds a second Mini. The Robots card names and colours each one, and picks which one the manual controls drive. STOP stops both. Robot A keeps every other feature; `spheroAgent.robots()` lists them.
+- **Controllers:** the Controllers card sets what each input drives (each Xbox controller, keys, on-screen pad, tilt). Two controllers and two robots pair up: controller 1 → robot A, controller 2 → the other. `spheroAgent.controller()` lists them; `spheroAgent.bindInput(source, robot)` changes one (needs Allow).
 - **Remote control by Claude** (`window.spheroAgent`), off until the person ticks "Allow Claude to control". With the camera on, this includes **driving by sight**: an annotated full-window camera view Claude can screenshot, with a centimetre grid on the floor.
 
 Bundled files (paths relative to this skill's folder):

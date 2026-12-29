@@ -34,6 +34,7 @@ Connect a second Mini with **Connect another** (top right). The **Robots** card 
 - **Tab** swaps which robot the keys and pad drive (the panels follow if they were showing the robot you drove); **Space** is still STOP for every robot
 - Aiming a robot never locks it: steering it, or moving the panels to the other robot, ends the aiming
 - **Identify**: flashes its lights
+- The **Controllers** card lists each Xbox controller, the keyboard, the on-screen pad and phone tilt. Choose what each one drives: the robot picked with Drive this, a particular robot, or nothing. Two controllers and two robots pair up by themselves (controller 1 → robot A, controller 2 → the other), each with its own mode and turbo. Each controller has a live view of its sticks and a Rumble test button
 - **Set forward**
 - Disconnect / Reconnect
 
@@ -143,6 +144,7 @@ python3 tests/smoke_test.py                # add --headed to watch, --screenshot
 python3 tests/gamepad_test.py              # the Xbox controller features
 python3 tests/gamepad_camera_test.py       # controller + camera: camera director, curling throws
 python3 tests/multi_robot_test.py          # two robots in one page
+python3 tests/controllers_test.py          # two controllers, the Controllers card
 ```
 
 To run the same test on GitHub for every push, move `ci/tests.yml` to `.github/workflows/tests.yml`.

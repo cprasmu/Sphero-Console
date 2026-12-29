@@ -45,7 +45,8 @@ Every call returns a Promise. `spheroAgent.help()` lists everything in the page 
 | `route([[x, y], …], speed)` | Follow a path through floor points |
 | `curling()` · `curlThrow(heading, power)` | Curling: the game state, whose turn it is and the throw history; take Claude's throw (power 50–230) |
 | `robots()` | Every connected robot: id (`a`, `b`), name, colour, battery, position, and which one the manual controls drive. All other calls act on robot A for now. |
-| `controller()` | The Xbox controller: connected, mode (arcade, racing, tank), turbo %, macros, trick score, camera director (zoom, pan), curling aim and power |
+| `controller()` | The Xbox controllers: the first one's mode (arcade, racing, tank), turbo %, macros, trick score, camera director (zoom, pan), curling aim and power; `controllers` (each one, its mode and the robot it drives) and `inputs` (what the keys, on-screen pad and tilt drive) |
+| `bindInput(source, robot)` | Choose what an input drives. `source`: `keys`, `touch`, `tilt` or `gp0`, `gp1`…; `robot`: `auto` (follows Drive this), `off`, or a robot id (`a`, `b`). Needs Allow. |
 | `stop()` | Stop everything (always allowed) |
 
 ### Coordinates

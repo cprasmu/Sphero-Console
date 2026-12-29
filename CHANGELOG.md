@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased: input layer and Controllers card (backlog B48)
+- A new **Controllers** card lists every input: each Xbox controller, the keyboard, the on-screen pad and phone tilt. For each one you choose what it drives: **Follows Drive this** (the robot picked in the Robots card or with Tab), a particular robot, or **Nothing**. Your choices are remembered.
+- **Two controllers drive two robots:** with two controllers and two robots connected, controller 1 drives robot A and controller 2 the other, both at once. Each controller has its own mode (Arcade, Racing, Tank), turbo meter, aim and spins.
+- Each controller has a live picture (both sticks, LT/RT, A B X Y and its turbo meter) and a **Rumble test** button, so you can tell which is which.
+- Rumble goes to the controller that should feel it: a bump buzzes the controller driving that robot; coins, laps, fences and low battery are robot A's.
+- A dropped controller stops only the robot it was driving.
+- STOP, Space and any controller's B still stop every robot. After a STOP, a stick that's still held doesn't restart the robot: let go first.
+- The Robots card says what drives each robot ("driven by keys, controller 1").
+- Fixed: a robot's **Set forward** button (and R3) on robot A worked on the robot shown in the details panels instead.
+- New `spheroAgent.bindInput(source, robot)`; `controller()` lists every controller and what the inputs drive. The simulator has a second controller (`__pad2`), and there's a new `tests/controllers_test.py`.
+
 ## Unreleased: two robots (backlog B47)
 - **Connect another** now adds a second Mini instead of replacing the first.
 - A new **Robots** card lists each robot: name and colour (both editable, and remembered per robot), battery, position, **Drive this**, Identify, Set forward, Disconnect/Reconnect.

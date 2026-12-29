@@ -59,12 +59,12 @@ The script's sections are marked with `/* ===` banners and `/* ---------- name -
        - A confirm (`PAD_CONFIRM`: the open Play tab's main button)
        - X colour, D-pad ▲▼ speed, ◀▶ macros, View + ◀▶ record, View mode, Menu help
        - RB turbo, R3 set forward, LT quick-tap spin
-     - **Arcade** sets `state.pad` (the vector path).
-     - **Racing**, turbo, spins and right-stick aim set `state.padCmd = { speed, heading, manual, at }`. `driveTick()` uses it instead of the vector and ignores it after 250 ms, so a hidden tab never keeps driving.
+     - Each controller is a `pc` in `ctl.pads` (by `gamepad.index`; see "Input layer" below). **Arcade** sets `pc.vec` (the vector path).
+     - **Racing**, turbo, spins and right-stick aim set `pc.cmd = { speed, heading, manual, at }`. `driveRobot()` uses it instead of the vector and ignores it after 250 ms, so a hidden tab never keeps driving.
      - **Tank** sends `sphero.rawMotors` (see the safety exception above).
-     - `padRumble(kind)` plays short `dual-rumble` effects. The hooks are collision, fences, coins, laps and best laps, off-track, and low battery.
+     - `padRumble(kind, target)` plays short `dual-rumble` effects on a controller, on the controllers driving a robot (robot A by default), or `'all'`. The hooks are collision, fences, coins, laps and best laps, off-track, and low battery.
      - Macros are two slots (`ctl.macro.slots.L/R`, stored as `pad.macros`) captured in `driveTick` and `stopDrive`.
-     - The Controllers UI is in the Drive card (`#padName`, `#padRow`, `#padStatus`). The help overlay is `#padHelp`.
+     - The first controller's row is in the Drive card (`#padName`, `#padRow`, `#padStatus`); every controller is in the Controllers card (`#ctlCard`). The help overlay is `#padHelp`.
      - **Camera director (B10):** `director` (`on`, `zoom`, `px`/`py` pan in video pixels). `directorApply(view, w, h, vw, vh)` is applied after each camera view's own fit/zoom in `camDraw` (stored as `cam.view`, also used by `camViewToVideo`), `cgDraw` (`cg.view`) and `sightTick` (`sight.view`). While it's on, the right stick pans, D-pad ▲▼ zooms and R3 resets, instead of aim, speed and set forward. It's not available in Tank mode.
      - **Curling (B11):** `padCurlTurn()` is true on a human's turn. Then `cg.curl.padAim = { heading, power, chargeAt }`: the right stick turns the aim, holding A sweeps the power 50 → 230 → 50 every 1.6 s (with `padRumbleLevel(f)`), and releasing A calls `curlThrow`. `curlDraw` draws the aim arrow. `padConfirm` never stops a running camera game.
      - `spheroAgent.controller()` reports its state, including `director` and `curlingAim`.
@@ -100,6 +100,12 @@ Top-level `function` declarations are globals. They can be hot-patched in a runn
   - **Extra robots** (`makeExtraRobot`) have their own `Sphero` instance and a small state (`newRobotState()`: `lastSample`, `lastSent`, `lastReq`, `lastHeading`, `headingOffset`, `voltage`, boost timing).
   - Their sensors are described under "Details panels" below.
 - **Details panels:** `viewR()` is the robot shown in the Power, Device, Sensor stream, 3D, Collision and Link health panels (`viewRobotId`, set with **Show details** / `selectViewRobot`, which clears the charts and ends aiming on the robot it leaves).
+- **Input layer (B48):** every input is a source: `keys`, `touch` (on-screen pad), `tilt`, and `gp0`, `gp1`… (one per controller).
+  - `bindOf(src)` is `'auto'` (follows `driveTarget()`), a robot id, or `'off'`; `srcRobot(src)` resolves it (null if that robot isn't connected). `setBind(src, b)` saves to `inputs.bind`; `autoPair()` pairs two controllers with two robots once per visit without saving.
+  - `ctl.pads` holds one `pc` per controller (`newPad`): its own `mode`, `turbo`, `racing`, `tank`, aim, spin, `vec`, `cmd`, `hold` and `robot`. Shared: rumble on/off, macros (robot A's), trick score, the camera director, the toast. `firstPad()` drives the Drive card's controller row.
+  - `pollGamepad()` reads every pad each frame and calls `pollPad(pc, gp)`. `driveTick()` calls `driveRobot(r)` for every robot; a robot with no input bound to it is left alone.
+  - After `stopDrive()`, `pc.hold` keeps a controller from restarting its robot until its sticks and triggers are let go.
+  - The Controllers card: `renderControllers()`, `drawControllers()` (live sticks, triggers, A B X Y, turbo). `inputsFor(r)` feeds the Robots card's "driven by".
 - **Keys:** Space = `stopDrive()` (every robot); Tab = `swapDriveRobot()` (only with two robots connected, otherwise normal focus). `endAiming(r)` clears `st.aiming`; `driveTick` calls it when you steer an aiming robot.
   - `showSample()` feeds the value table, charts, recording and 3D view. `showPower()` feeds the Power panel.
   - `readInfo()`, `renderStats()` and `drawOrientation()` read `viewR()`. Robot A's map, fusion and autopilot side effects stay in `onSensorPacket()`.
@@ -133,6 +139,7 @@ python3 tests/smoke_test.py            # 13 checks, about 2 minutes; --headed to
 python3 tests/gamepad_test.py          # 18 checks for the Xbox controller (B01-B09), about 1 minute
 python3 tests/gamepad_camera_test.py   # 10 checks for controller + camera (B10-B11), about 2 minutes
 python3 tests/multi_robot_test.py      # 20 checks for two robots in one page (B47), about 1 minute
+python3 tests/controllers_test.py      # 11 checks for the input layer and two controllers (B48), about 1 minute
 ```
 
 How the simulator works:

@@ -71,7 +71,7 @@ The ideas in [IDEAS-TWO-ROBOTS.md](IDEAS-TWO-ROBOTS.md) and [IDEAS-XBOX-CONTROLL
 | B45 | Side-by-side race | Race the track with both balls; positions, laps, boost-pad post-its | S–M | ⚪⚪ 📷 | B51 | To do |
 | B46 | Tag | "It" passes on touch (camera + both collisions); heartbeat rumble for the chaser | S–M | ⚪⚪ 📷 | B51 | To do |
 | B47 | **Multi-robot core** | One object per robot (connection, sensors, position, heading, boost); two Connect clicks; names and colours | M | ⚪⚪ | — | In review (branch `feature/multi-robot-B47`) |
-| B48 | **Input layer + Controllers panel** | Every input (keys, pad, each gamepad, tilt, held ball, SpaceMouse) is a source bound to a robot; panel with live sticks, assignment, rumble test | M | 🎮 | — | To do |
+| B48 | **Input layer + Controllers panel** | Every input (keys, pad, each gamepad, tilt, held ball, SpaceMouse) is a source bound to a robot; panel with live sticks, assignment, rumble test | M | 🎮 | — | In review (branch `feature/input-layer-B48`; the held ball and SpaceMouse join when they're built) |
 | B49 | Sofa mode | Everything works from the controller (D-pad menus, full screen), ready to cast to a TV | M | 🎮 | — | To do |
 | B50 | Y = "Claude, help" | Claude parks, returns to start or lines up a throw, then hands back control | M | 🎮 🤖 📷 | — | To do |
 | B51 | **Two-colour camera tracking** | Track two LED colours at once; a calibration (or calibration + auto-aim) per robot | M | ⚪⚪ 📷 | B47 | To do |
