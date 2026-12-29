@@ -1224,6 +1224,7 @@ function robotSend(r, speed, heading) {
   st.lastReq = { speed, heading }; r.sphero.drive(eff, heading);
 }
 function stopExtraRobots() {
+  for (const r of robots) if (!r.primary && r.st.auto) { r.st.auto.ac.abort(); r.st.auto = null; }
   for (const r of robots) if (!r.primary && r.sphero.connected) {
     clearTimeout(r.st.boostTimer); r.sphero.drive(0, r.st.lastHeading);
     r.st.lastSent = { speed: 0, heading: r.st.lastHeading }; r.st.lastReq = { speed: 0, heading: r.st.lastHeading };
@@ -1815,6 +1816,7 @@ const srcRobot = src => resolveBind(bindOf(src));
 function stopRobot(r) {
   if (!r || !r.sphero.connected) return;
   if (r.primary) { if (state.mode) stopAuto('stopped'); sphero.drive(0, state.lastHeading); state.lastSent = { speed: 0, heading: state.lastHeading }; state.lastReq = { ...state.lastSent }; return; }
+  if (r.st.auto) { r.st.auto.ac.abort(); r.st.auto = null; }
   clearTimeout(r.st.boostTimer); r.sphero.drive(0, r.st.lastHeading);
   r.st.lastSent = { speed: 0, heading: r.st.lastHeading }; r.st.lastReq = { ...r.st.lastSent };
 }
@@ -2285,6 +2287,10 @@ function driveRobot(T, now) {
     if (mag < 0.3 && !(cmd && cmd.manual)) return;          // still lining it up with the Aim slider
     endAiming(T); robotSetForward(T);                       // steering it ends the aiming and, like the Sphero app, makes the aimed way forward
     return;
+  }
+  if (!T.primary && TS.auto) {                              // B13: Claude is driving this robot
+    if (mag > 0.3 || (cmd && cmd.manual)) { TS.auto.ac.abort(); TS.auto = null; log('INFO', `${robotMeta(T).label}: Claude stopped: manual input`); renderAgent(); }
+    else return;
   }
   if (state.mode && T.primary) {                            // automatic modes run on robot A
     // Any deliberate manual input takes control back from automatic modes (except the game, which uses the ball itself).
@@ -4785,6 +4791,11 @@ function sightReport() {
     objectNote: 'x, y = where the middle of the object is on the floor (right for flat things like cards; for tall things the true spot is nearer nearEdgeToCamera)',
     fences: fences.list.map(f => ({ type: f.type, corners: f.pts.map(p => (u => ({ x: round1(u.x), y: round1(u.y) }))(rawToUser(p))) })),
     keepInView: viewGuardActive() ? 'on: the ball is stopped before it leaves the picture (dashed orange line)' : 'off',
+    robots: robots.filter(r => r.primary || r.sphero.connected).map(r => r.primary
+      ? { id: r.id, label: robotMeta(r).label, colour: robotColour(r), seenByCamera: camFresh(), x: me ? round1(me.x) : null, y: me ? round1(me.y) : null }
+      : { id: r.id, label: robotMeta(r).label, colour: robotColour(r), seenByCamera: false,
+          ownPosition: 'posX' in r.st.lastSample ? { x: round1(r.st.lastSample.posX), y: round1(r.st.lastSample.posY) } : null,
+          note: 'the camera tracks robot A only until two-colour tracking (B51); ownPosition is this robot\'s own estimate, not in map cm. You may still see it in the screenshot.' }),
   };
 }
 async function sightGoTo(target, speed, label) {
@@ -4810,8 +4821,9 @@ async function sightGoTo(target, speed, label) {
    ===================================================================== */
 const agent = { allowed: false, busy: false, calls: 0 };
 function renderAgent() {
-  const p = $('#agentPill'); p.classList.toggle('on', agent.allowed); p.classList.toggle('busy', agent.busy);
-  p.lastChild.textContent = agent.busy ? 'Claude is driving…' : agent.allowed ? 'Claude may control' : 'Allow Claude to control';
+  const busy = agent.busy || robots.some(r => !r.primary && r.st.auto);
+  const p = $('#agentPill'); p.classList.toggle('on', agent.allowed); p.classList.toggle('busy', busy);
+  p.lastChild.textContent = busy ? 'Claude is driving…' : agent.allowed ? 'Claude may control' : 'Allow Claude to control';
 }
 $('#agentAllow').onchange = e => {
   agent.allowed = e.target.checked; renderAgent();
@@ -4830,6 +4842,46 @@ async function agentRun(code, label) {
 }
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 const round1 = v => Math.round(v * 10) / 10;
+/* B13: Claude's calls take an optional robot: 'a', 'b', the robot's name ('Green'), or nothing for robot A */
+function agentRobot(which, mustBeConnected = true) {
+  if (which === undefined || which === null || which === '') return robots[0];
+  const w = String(which).trim().toLowerCase();
+  const r = robots.find(o => o.id === w || robotMeta(o).label.toLowerCase() === w);
+  if (!r) throw new Error(`No robot "${which}". Use ${robots.map(o => `'${o.id}' (${robotMeta(o).label})`).join(' or ')}; robots() lists them.`);
+  if (mustBeConnected && !(r.primary ? sphero.connected : r.sphero.connected)) throw new Error(`${robotMeta(r).label} isn't connected`);
+  return r;
+}
+const EXTRA_CALLS = 'status, getSensors, roll, spin, setColor, setTailLight, setForward and stop';
+/* calls that only robot A can do for now (the map, the autopilot, the camera and scripts are robot A's) */
+function agentOnlyA(which, what) {
+  const r = agentRobot(which, false);
+  if (!r.primary) throw new Error(`${what} works on robot A for now (the map, the autopilot and the camera follow robot A; two-colour tracking is backlog B51). On ${robotMeta(r).label} Claude can use ${EXTRA_CALLS}.`);
+}
+/* run something on an extra robot: STOP, Space, B, stop() or any manual input interrupts it */
+async function agentOnExtra(r, label, fn) {
+  needAgent();
+  if (r.st.auto) throw new Error(`Claude is already driving ${robotMeta(r).label}. Call stop('${r.id}') first.`);
+  const ac = new AbortController(); r.st.auto = { ac }; agent.calls++; renderAgent();
+  log('INFO', `Claude (${robotMeta(r).label}): ${label}`);
+  try { await fn(ac.signal); return { ok: true, robot: r.id }; }
+  catch (e) { if (ac.signal.aborted) return { ok: false, robot: r.id, error: 'stopped (STOP, or someone took over)' }; throw e; }
+  finally { if (r.st.auto && r.st.auto.ac === ac) r.st.auto = null; renderAgent(); }
+}
+function extraSend(r, speed, heading, signal) {
+  if (signal && signal.aborted) throw new Error('stopped');
+  if (!r.sphero.connected) throw new Error(`${robotMeta(r).label} disconnected`);
+  speed = clamp(Math.round(speed), 0, 255); heading = Math.round(((heading % 360) + 360) % 360);
+  robotSend(r, speed, heading); r.st.lastSent = { speed, heading }; r.st.lastHeading = heading;
+}
+function extraStatus(r) {
+  const s = r.st.lastSample, m = robotMeta(r);
+  return { allowed: agent.allowed, robotId: r.id, label: m.label, colour: robotColour(r), connected: r.sphero.connected, robot: r.sphero.device ? r.sphero.device.name : null,
+    batteryVolts: r.st.voltage, batteryPercent: r.st.voltage ? Math.round(clamp((r.st.voltage - 3.5) / 0.7, 0, 1) * 100) : null,
+    mode: r.st.auto ? 'claude' : 'manual', heading: r.st.lastHeading, speed: r.st.lastSent.speed, tailLight: r.st.backLed || 0, stabilisation: r.st.stab !== false, aiming: !!r.st.aiming,
+    position: 'posX' in s ? { x: round1(s.posX), y: round1(s.posY) } : null,
+    positionNote: 'the robot\'s own estimate in cm, from where it connected or was last set forward; the camera and map follow robot A only for now',
+    drivenBy: inputsFor(r) };
+}
 window.spheroAgent = {
   version: 1,
   help() {
@@ -4840,19 +4892,21 @@ window.spheroAgent = {
       'getMap() - obstacle map: bumps and driven path in cm, plus the robot position',
       'getLog(n=30) - last n lines of the packet log',
       'run(code) - run a script (same commands as the Script tab: roll, spin, delay, setColor, driveTo, driveShape, onCollision, log, ...). Resolves with { ok, error, output }',
-      'roll(heading, speed, ms) · spin(degrees, ms) · setColor(colour) · setTailLight(0-255)',
+      'roll(heading, speed, ms) · spin(degrees, ms) · setColor(colour) · setTailLight(0-255) · setForward()',
+      'TWO ROBOTS: every call takes an optional robot as its last argument: \'a\', \'b\' or the robot\'s name, e.g. roll(0, 80, 1000, \'b\'), status(\'Green\'). Nothing = robot A. On robot B: ' + EXTRA_CALLS + ' (ms defaults to 1000 for roll there); the map, autopilot, camera and scripts are robot A\'s for now. stop() stops every robot, stop(\'b\') only that one.',
       'driveTo(x, y, speed) · driveShape(name, sizeCm, speed) · explore(seconds)',
       'calibrate() - measure the start-up boost for this surface · getBoost()',
       'camera() - webcam tracking status, camera position and drift · calibrateCamera(sizeCm) · driveToPixel(x, y) · autoAim() · fences() (camera must be turned on by the user)',
       'DRIVING BY SIGHT (camera on + calibrated): look(seconds=60, floorZoom=false) opens a full-window annotated camera view and returns the ball, coloured objects and fences in map cm; take a screenshot to see it. lookClose() · objects() · goTo(x, y, speed) in map cm · goToObject(id, stopShortCm=auto, speed) · route([[x,y],...], speed)',
-      'robots() - every connected robot: id (a, b), name, colour, battery, position, which one the manual controls drive. Other calls act on robot A for now',
+      'robots() - every connected robot: id (a, b), name, colour, battery, position, which one the manual controls drive, whether Claude is driving it',
       'controller() - the Xbox controllers: the first one\'s mode (arcade/racing/tank), turbo %, macros, trick score, camera director, curling aim; controllers: each one and the robot it drives; inputs: what the keys, on-screen pad and tilt drive',
       'bindInput(source, robot) - choose what an input drives: source keys, touch, tilt or gp0, gp1…; robot auto (follows Drive this), off, or a robot id (a, b)',
-      'stop() - stop everything (always allowed)',
+      'stop(robot) - stop everything, or just that robot (always allowed)',
       'Needs the user to have connected the robot and ticked "Allow Claude to control".',
     ].join('\n');
   },
-  async status() {
+  async status(robot) {
+    const R = agentRobot(robot, false); if (!R.primary) return extraStatus(R);
     const r = robotMapPos();
     return {
       allowed: agent.allowed, connected: sphero.connected, robot: sphero.device?.name || null,
@@ -4860,24 +4914,57 @@ window.spheroAgent = {
       mode: state.mode || 'manual', busy: agent.busy || script.running, heading: state.lastHeading, speed: state.lastSent.speed,
       streaming: state.streaming, collisionDetection: state.collisionOn, mapPosition: r && { x: round1(r.x), y: round1(r.y) },
       bumps: map.hits.length, metresDriven: round1(map.driven / 100), headingOffsetDeg: Math.round(state.headingOffset), stabilisation: state.stab, ledMode: state.led.mode,
+      robotId: 'a', label: robotMeta(R).label, colour: robotColour(R), drivenBy: inputsFor(R),
+      otherRobots: robots.filter(o => !o.primary).map(o => ({ id: o.id, label: robotMeta(o).label, connected: o.sphero.connected })),
     };
   },
-  async getSensors() { const s = { ...state.lastSample }; for (const k in s) if (typeof s[k] === 'number' && k !== 't') s[k] = Math.round(s[k] * 1000) / 1000; s.ageMs = s.t ? Date.now() - s.t : null; return s; },
-  async getMap() {
+  async getSensors(robot) { const R = agentRobot(robot, false), s = { ...R.st.lastSample }; for (const k in s) if (typeof s[k] === 'number' && k !== 't') s[k] = Math.round(s[k] * 1000) / 1000; s.ageMs = s.t ? Date.now() - s.t : null; return s; },
+  async getMap(robot) {
+    agentOnlyA(robot, 'The obstacle map');
     const path = []; for (const p of map.trail) if (!path.length || dist(path[path.length - 1], p) >= 10) path.push({ x: round1(p.x), y: round1(p.y) });
     const r = robotMapPos();
     return { units: 'cm, y = forward from where mapping started', robot: r && { x: round1(r.x), y: round1(r.y), heading: state.lastHeading },
              bumps: map.hits.map(h => ({ x: round1(h.x), y: round1(h.y) })), path };
   },
   async getLog(n = 30) { return [...logEl.children].slice(-num(n, 30)).map(d => d.textContent).join('\n'); },
-  run: code => agentRun(String(code)),
-  roll: (h, s, ms) => agentRun(`await roll(${num(h)}, ${num(s, 60)}${ms === undefined ? '' : ', ' + num(ms)});`, `roll ${num(h)}° at ${num(s, 60)}`),
-  spin: (deg, ms) => agentRun(`await spin(${num(deg, 360)}, ${num(ms, 1000)});`),
-  setColor: c => agentRun(`await setColor(${JSON.stringify(String(c))});`),
-  setTailLight: v => agentRun(`await setTailLight(${num(v)});`),
-  driveTo: (x, y, sp) => agentRun(`await driveTo(${num(x)}, ${num(y)}, ${num(sp, 60)});`),
-  driveShape: (name, size, sp) => agentRun(`await driveShape(${JSON.stringify(String(name))}, ${num(size, 50)}, ${num(sp, 60)});`),
-  async explore(seconds = 60) {
+  run: (code, robot) => { agentOnlyA(robot, 'Scripts (run)'); return agentRun(String(code)); },
+  roll(h, s, ms, robot) {
+    const R = agentRobot(robot);
+    if (R.primary) return agentRun(`await roll(${num(h)}, ${num(s, 60)}${ms === undefined ? '' : ', ' + num(ms)});`, `roll ${num(h)}° at ${num(s, 60)}`);
+    const t = clamp(num(ms, 1000), 0, 30000);
+    return agentOnExtra(R, `roll ${num(h)}° at ${num(s, 60)} for ${t} ms`, async sig => {
+      try { extraSend(R, num(s, 60), num(h), sig); await abortableDelay(t, sig); } finally { if (R.sphero.connected) extraSend(R, 0, R.st.lastHeading); }
+    });
+  },
+  spin(deg, ms, robot) {
+    const R = agentRobot(robot);
+    if (R.primary) return agentRun(`await spin(${num(deg, 360)}, ${num(ms, 1000)});`);
+    const d = num(deg, 360), t = clamp(num(ms, 1000), 60, 30000), steps = Math.max(1, Math.round(t / 60)), h0 = R.st.lastHeading;
+    return agentOnExtra(R, `spin ${d}° in ${t} ms`, async sig => { for (let i = 1; i <= steps; i++) { extraSend(R, 0, h0 + d * i / steps, sig); await abortableDelay(t / steps, sig); } });
+  },
+  setColor(c, robot) {
+    const R = agentRobot(robot);
+    if (R.primary) return agentRun(`await setColor(${JSON.stringify(String(c))});`);
+    needAgent(); const hex = rgbToHex(parseColor(String(c)));
+    if (!setRobotColour(R, hex)) throw new Error(`that colour is too close to another robot's (each robot needs its own colour)`);
+    return Promise.resolve({ ok: true, robot: R.id, colour: robotColour(R) });
+  },
+  setTailLight(v, robot) {
+    const R = agentRobot(robot);
+    if (R.primary) return agentRun(`await setTailLight(${num(v)});`);
+    needAgent(); R.st.backLed = clamp(Math.round(num(v)), 0, 255); R.sphero.setBackLED(R.st.backLed);
+    if (viewR() === R) syncAimLightsPanel();
+    return Promise.resolve({ ok: true, robot: R.id, tailLight: R.st.backLed });
+  },
+  async setForward(robot) {
+    needAgent(); const R = agentRobot(robot);
+    if (R.primary && state.mode) throw new Error(`robot A is busy (${MODE_NAMES[state.mode]}); call stop() first`);
+    await robotSetForward(R); return { ok: true, robot: R.id, note: 'the way it faces now is heading 0' };
+  },
+  driveTo: (x, y, sp, robot) => { agentOnlyA(robot, 'driveTo (the autopilot)'); return agentRun(`await driveTo(${num(x)}, ${num(y)}, ${num(sp, 60)});`); },
+  driveShape: (name, size, sp, robot) => { agentOnlyA(robot, 'driveShape (the autopilot)'); return agentRun(`await driveShape(${JSON.stringify(String(name))}, ${num(size, 50)}, ${num(sp, 60)});`); },
+  async explore(seconds = 60, robot) {
+    agentOnlyA(robot, 'explore');
     needAgent(); if (!sphero.connected) throw new Error('no robot connected');
     const ac = new AbortController(); takeControl('explore', ac); agent.busy = true; renderAgent();
     log('INFO', `Claude: explore for ${num(seconds, 60)} s`);
@@ -4895,7 +4982,7 @@ window.spheroAgent = {
              cameraPositionCm: c && map.origin ? (u => ({ x: round1(u.x), y: round1(u.y) }))(locToUser(c.x - map.origin.x, c.y - map.origin.y)) : null,
              driftCm: dr != null ? round1(dr) : null, fps: Math.round(cam.fps) };
   },
-  async driveToPixel(x, y, speed) { needAgent(); const r = pixelToRaw(num(x), num(y)); if (!r) throw new Error('camera not calibrated'); await driveToRaw(r, { speed: num(speed, +$('#pathSpeed').value) }); return { ok: true }; },
+  async driveToPixel(x, y, speed, robot) { agentOnlyA(robot, 'driveToPixel'); needAgent(); const r = pixelToRaw(num(x), num(y)); if (!r) throw new Error('camera not calibrated'); await driveToRaw(r, { speed: num(speed, +$('#pathSpeed').value) }); return { ok: true }; },
   async autoAim() { needAgent(); const ac = new AbortController(); takeControl('camcal', ac); agent.busy = true; renderAgent();
     try { return await autoAim(ac.signal); } catch (e) { return { ok: false, error: e.message }; } finally { releaseControl('camcal'); agent.busy = false; renderAgent(); } },
   async fences() { return fences.list.map(f => ({ type: f.type, corners: f.pts.length })); },
@@ -4913,8 +5000,9 @@ window.spheroAgent = {
   },
   async lookClose() { sightOpen(false); sight.targets = []; return 'closed'; },
   async objects() { if (!cam.on) throw new Error('camera off'); ensureMapOrigin(); sight.objects = sightScan(); return sightReport(); },
-  async goTo(x, y, speed) { needAgent(); return sightGoTo({ x: num(x), y: num(y) }, speed, `go to ${num(x)}, ${num(y)}`); },
-  async goToObject(id, stopShortCm, speed) {
+  async goTo(x, y, speed, robot) { agentOnlyA(robot, 'Driving by sight (goTo)'); needAgent(); return sightGoTo({ x: num(x), y: num(y) }, speed, `go to ${num(x)}, ${num(y)}`); },
+  async goToObject(id, stopShortCm, speed, robot) {
+    agentOnlyA(robot, 'Driving by sight (goToObject)');
     needAgent(); sight.objects = sightScan(); const o = sight.objects.find(k => k.id === num(id));
     if (!o || !o.floor) throw new Error(`object ${id} not seen now. Call objects() or look() again; the numbers can change.`);
     const me = robotMapPos(); if (!me) throw new Error('No position data yet.');
@@ -4922,7 +5010,8 @@ window.spheroAgent = {
     const dx = o.floor.x - me.x, dy = o.floor.y - me.y, d = Math.hypot(dx, dy), k = Math.max(0, d - short) / (d || 1);
     return { object: { id: o.id, colour: o.colour, x: round1(o.floor.x), y: round1(o.floor.y) }, stopShortCm: round1(short), ...(await sightGoTo({ x: me.x + dx * k, y: me.y + dy * k }, speed, `go to the ${o.colour} object (${round1(short)} cm short of its middle)`)) };
   },
-  async route(points, speed) {
+  async route(points, speed, robot) {
+    agentOnlyA(robot, 'Driving by sight (route)');
     needAgent(); if (!camReady()) throw new Error('The camera is off or not calibrated.');
     if (!Array.isArray(points) || !points.length) throw new Error('route needs [[x,y], ...] in map cm');
     ensureMapOrigin(); const me = robotMapPos(); if (!me) throw new Error('No position data yet.');
@@ -4952,7 +5041,7 @@ window.spheroAgent = {
     try { return await curlThrow(cg.curl.turn, num(heading), num(power, 100)); } finally { agent.busy = false; renderAgent(); }
   },
   async robots() {
-    return robots.map(r => { const m = robotMeta(r), s = r.st.lastSample; return { id: r.id, label: m.label, colour: m.colour, device: r.sphero.device ? r.sphero.device.name : null,
+    return robots.map(r => { const m = robotMeta(r), s = r.st.lastSample; return { id: r.id, label: m.label, colour: robotColour(r), claudeDriving: r.primary ? !!(agent.busy && state.mode) : !!r.st.auto, device: r.sphero.device ? r.sphero.device.name : null,
       connected: r.sphero.connected, primary: r.primary, driving: driveTarget() === r, showingDetails: viewR() === r,
       batteryPercent: r.st.voltage ? Math.round(clamp((r.st.voltage - 3.5) / 0.7, 0, 1) * 100) : null,
       position: 'posX' in s ? { x: round1(s.posX), y: round1(s.posY) } : null }; });
@@ -4974,7 +5063,12 @@ window.spheroAgent = {
     if (b !== 'auto' && b !== 'off' && !robotById(b)) throw new Error('robot must be auto, off or a robot id (a, b)');
     setBind(src, b); return { source: src, drives: srcRobot(src) ? srcRobot(src).id : null };
   },
-  async stop() { stopDrive(); return 'stopped'; },
+  async stop(robot) {
+    if (robot === undefined || robot === null || robot === '') { stopDrive(); return 'stopped'; }
+    const R = agentRobot(robot, false);
+    if (R.primary) { if (state.mode) stopAuto('stopped by Claude'); stopRobot(R); } else stopRobot(R);
+    renderAgent(); return `stopped ${robotMeta(R).label}`;
+  },
 };
 
 /* ---------- floating, draggable panels ---------- */
