@@ -139,10 +139,17 @@ The Mac app is a shell launcher (`mac/SpheroConsole`). It serves `Contents/Resou
 
 ## Ideas and backlog
 
+- **Two robots:** the owner now has a second Mini. Ideas are collected in `docs/IDEAS-TWO-ROBOTS.md`: the held-ball controller, two-player games, you vs Claude, co-operative modes, and the multi-robot groundwork plus a suggested order.
+- **Xbox controllers:** ideas in `docs/IDEAS-XBOX-CONTROLLER.md`: a control scheme with driving modes, rumble, two controllers for two balls (claim-a-ball), party and instructor modes, sofa mode, and an input layer that binds sources to robots. Today `pollGamepad()` reads only the first pad (left stick drives, B = STOP).
+
 - **3Dconnexion SpaceMouse:** drive with WebHID. Push or tilt the cap to roll, twist to steer or aim, buttons for STOP and the boost.
   - **Catch:** with 3Dconnexion's driver (3DxWare) running, WebHID receives no input reports, so the user must quit the driver while driving.
-  - Report formats differ by model: older devices send translation (report 1) and rotation (report 2) separately, while wireless ones combine them. Ask the model.
-  - Test with a fake HID device in the simulator.
+  - Report formats differ by model. Older devices send translation (report 1, 6 bytes) and rotation (report 2, 6 bytes) separately.
+  - Wireless and newer devices (SpaceMouse Wireless `0x256F:0xC62E` cabled / `0xC62F` receiver, Pro Wireless `0xC631/0xC632`, Compact `0xC635`; Universal Receiver `0xC652`) send **report 1 with 12 bytes**: tx, ty, tz, rx, ry, rz as little-endian int16, roughly ±350.
+  - Buttons come in report 3 as a bitmask; the SpaceMouse Wireless has 2 buttons.
+  - Use `navigator.hid.requestDevice({ filters: [{ vendorId: 0x256F }, { vendorId: 0x046D, usagePage: 1, usage: 8 }] })` (usage page 1, usage 8 = multi-axis controller).
+  - Feed the axes through `sendDrive()` like the gamepad, with a dead zone and a sensitivity setting.
+  - Test with a fake `navigator.hid` device in the simulator.
 - **Measurements:** true speed calibration (speed units → cm/s with the camera), a slip map, response time, recording video with telemetry.
 - **Games:** Simon says with coloured pads, race-the-Claude (touch every marker), slalom gates, hot-and-cold.
 - **Sight:** better detection of pale markers (adaptive saturation), auto-detect the curling target from the picture.
